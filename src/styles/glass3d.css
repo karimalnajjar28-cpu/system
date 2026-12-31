@@ -1,0 +1,68 @@
+/* ============================================================
+   أسطح صندوقي: مسطحة داكنة، بحدود 1px، بلا زجاج ولا ظلال ثقيلة
+   (المواصفة: Architectural Minimalist. التوكنات في theme.css)
+   ============================================================ */
+
+/* خلفية هادئة ثابتة بلا حركة تشتيت */
+body::before {
+  content: none;
+}
+
+/* البطاقات: سطح صلب مع حد دقيق، وتتحول حدودها للتمييز عند التمرير */
+.bg-white {
+  background-image: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none !important;
+}
+.bg-white:has(> table),
+.bg-white:has(table),
+.bg-white.overflow-x-auto {
+  background-image: none !important;
+}
+.bg-white.border, .bg-white.border-slate-100, .bg-white.border-slate-200 {
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+.bg-white.border:hover, .bg-white.border-slate-100:hover, .bg-white.border-slate-200:hover {
+  transform: none;
+  box-shadow: none !important;
+  background-color: var(--c-surface-hover) !important;
+}
+
+/* الأزرار الرئيسية: لون مسطح بلا توهج */
+.bg-amber-500, .bg-amber-600, .bg-slate-900, .bg-emerald-600 {
+  box-shadow: none;
+}
+.bg-amber-500:hover, .bg-amber-600:hover, .bg-slate-900:hover {
+  transform: none;
+}
+.bg-amber-500, .bg-amber-600, .bg-slate-900 {
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+/* ---------- حركة مخفّضة ---------- */
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
+
+/* ---------- بطاقة الساكن / صاحب المحل: سطح مسطح بحد كهرماني ---------- */
+.resident-card {
+  background-color: var(--c-surface);
+  background-image: none;
+  border: 1px solid var(--c-border);
+  box-shadow: none;
+  transition: border-color 200ms ease;
+}
+.resident-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--c-accent);
+}
+.resident-card::after {
+  content: none;
+}
+.resident-card:hover {
+  border-color: var(--c-accent);
+}
