@@ -1,29 +1,38 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Building2,
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from 'motion/react';
+import {
   ArrowLeft,
+  BarChart3,
+  Building2,
+  Check,
   CheckCircle2,
-  ShieldCheck,
-  CreditCard,
-  TrendingDown,
+  ChevronDown,
   FileSpreadsheet,
   Lock,
-  ChevronDown,
-  ChevronUp,
-  MessageCircle,
-  Home,
   Menu,
+  MessageCircle,
+  ShieldCheck,
   X,
-  Play,
-  Check,
-  AlertTriangle,
-  BarChart3,
-  FileText,
 } from 'lucide-react';
 import { BrandMark } from '../brand/BrandMark';
-import { Coin3D } from '../brand/Coin3D';
-import { Reveal } from '../common/Reveal';
-import { PLANS, BillingCycle, priceFor } from '../../data/plans';
+import heroBuildingImg from '../../assets/images/hero_building_daylight_1798784470111.jpg';
+import {
+  PLANS,
+  BillingCycle,
+  priceFor,
+  annualTotal,
+  annualSavings,
+  savingsPercent,
+  maxSavingsPercent,
+} from '../../data/plans';
+import { trackEvent } from '../../services/analyticsService';
 
 interface LandingPageProps {
   onStartDemo: () => void;
@@ -31,735 +40,824 @@ interface LandingPageProps {
   onOpenLogin: () => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onStartDemo, onSelectPlan, onOpenLogin }) => {
+const CORE_FEATURES = [
+  {
+    num: '01',
+    title: 'إيصالات واتساب فورية',
+    desc: 'سند قبض مرقم يُرسل للساكن مباشرة فور حفظ الدفعة.',
+    icon: MessageCircle,
+    tone: 'blue' as const,
+  },
+  {
+    num: '02',
+    title: 'كشف المتأخرات تلقائياً',
+    desc: 'اعرف فوراً من سدّد ومن تأخر وصافي رصيد الصندوق.',
+    icon: BarChart3,
+    tone: 'teal' as const,
+  },
+  {
+    num: '03',
+    title: 'استيراد من Excel',
+    desc: 'ارفع ملفات .xlsx أو .csv القديمة دون إعادة إدخال.',
+    icon: FileSpreadsheet,
+    tone: 'blue' as const,
+  },
+  {
+    num: '04',
+    title: 'بوابة معزولة للساكن',
+    desc: 'كل شقة ترى إيصالاتها ورصيدها فقط بخصوصية تامة.',
+    icon: Lock,
+    tone: 'teal' as const,
+  },
+];
+
+const FAQS = [
+  {
+    q: 'هل يرى الساكن دفعات جيرانه؟',
+    a: 'لا. لكل وحدة حساب دخول معزول يعرض اشتراكاتها وإيصالاتها فقط، وبيانات الصندوق الكلية متاحة للمدير فقط.',
+  },
+  {
+    q: 'هل يمكنني نقل حسابات Excel القديمة؟',
+    a: 'نعم، ارفع ملف (.xlsx أو .csv) مباشرة ويفحص النظام البيانات لمنع التكرار قبل الحفظ.',
+  },
+  {
+    q: 'هل التجربة مجانية وبدون بطاقة؟',
+    a: 'نعم، الدخول التجريبي مجاني تماماً من متصفح الجوال دون تنزيل أو خصم أي مبلغ.',
+  },
+];
+
+const TOP_DISCOUNT = maxSavingsPercent();
+
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onStartDemo,
+  onSelectPlan,
+  onOpenLogin,
+}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
   const [previewTab, setPreviewTab] = useState<'admin' | 'resident'>('admin');
-  const sceneRef = useRef<HTMLDivElement>(null);
+  const [showIntro, setShowIntro] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowIntro(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Pointer-driven 3D spring tilt for the interactive preview stage
+  const stageRef = useRef<HTMLDivElement>(null);
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const smoothX = useSpring(mouseX, { stiffness: 180, damping: 20 });
+  const smoothY = useSpring(mouseY, { stiffness: 180, damping: 20 });
+  const rotateY = useTransform(smoothX, [-0.5, 0.5], [-8, 8]);
+  const rotateX = useTransform(smoothY, [-0.5, 0.5], [8, -5]);
+
+  const handleStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !stageRef.current) return;
+    const r = stageRef.current.getBoundingClientRect();
+    mouseX.set((e.clientX - r.left) / r.width - 0.5);
+    mouseY.set((e.clientY - r.top) / r.height - 0.5);
+  };
+
+  const handleStageLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+  };
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // ميلان ثلاثي الأبعاد يتبع مؤشر الفأرة
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || !sceneRef.current) return;
-    const r = sceneRef.current.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    sceneRef.current.style.setProperty('--rx', `${(10 - y * 14).toFixed(2)}deg`);
-    sceneRef.current.style.setProperty('--ry', `${(x * 16).toFixed(2)}deg`);
-  };
-  const handlePointerLeave = () => {
-    if (!sceneRef.current) return;
-    sceneRef.current.style.setProperty('--rx', '10deg');
-    sceneRef.current.style.setProperty('--ry', '0deg');
+  const handlePrimaryCta = (location: string) => {
+    trackEvent('landing_cta_click', { location });
+    onStartDemo();
   };
 
-  const features = [
-    {
-      title: 'إدارة الوحدات والمحلات',
-      desc: 'تسجيل الشقق والمحلات السكنية والتجارية مع تحديد الطوابق والملاك وشاغلي الوحدات.',
-      icon: Home,
-    },
-    {
-      title: 'إدارة الاشتراكات الشهرية',
-      desc: 'ضبط مبالغ الاشتراكات وتخصيص رسوم مختلفة للمحلات أو الشقق الكبيرة بنقرة واحدة.',
-      icon: CreditCard,
-    },
-    {
-      title: 'تسجيل ومتابعة الدفعات',
-      desc: 'توثيق الدفعات النقدية والبنكية مع كشف لحظي لمن سدد ومن تأخر.',
-      icon: CheckCircle2,
-    },
-    {
-      title: 'متابعة المتأخرات والديون',
-      desc: 'احتساب تلقائي وفوري للأرصدة المستحقة على كل وحدة دون الحاجة لدفاتر ورقية.',
-      icon: BarChart3,
-    },
-    {
-      title: 'إدارة المصاريف والنفقات',
-      desc: 'تبويب فواتير المصعد والكهرباء والصيانة وإصدار سندات صرف موثقة.',
-      icon: TrendingDown,
-    },
-    {
-      title: 'تقارير مالية جاهزة للطباعة',
-      desc: 'كشوفات حساب شهرية وسنوية رسمية معتمدة لعرضها في اجتماعات السكان ولجان المبنى.',
-      icon: FileText,
-    },
-    {
-      title: 'إيصالات فورية عبر WhatsApp',
-      desc: 'إصدار سند قبض فوري وإرسال تفاصيل السداد مباشرة لهاتف الساكن عبر واتساب.',
-      icon: MessageCircle,
-    },
-    {
-      title: 'استيراد ذكي من Excel',
-      desc: 'رفع ملفات الإكسيل القديمة بضغطة زر مع فحص تلقائي وتفادي التكرار.',
-      icon: FileSpreadsheet,
-    },
-    {
-      title: 'بوابة خاصة ومحمية للساكن',
-      desc: 'رابط خاص لكل ساكن وصاحب محل لمتابعة اشتراكاته وإيصالاته بكل خصوصية.',
-      icon: Lock,
-    },
-  ];
+  const handleLoginClick = (location: string) => {
+    trackEvent('landing_login_click', { location });
+    onOpenLogin();
+  };
 
-  const steps = [
-    {
-      step: '01',
-      title: 'أنشئ حساب المبنى',
-      desc: 'حدد اسم البناية والمدينة والعملة المفضلة (شيكل، دينار، ريال، دولار).',
-    },
-    {
-      step: '02',
-      title: 'أضف الشقق والمحلات',
-      desc: 'أدخل أرقام الوحدات أو ارفعها دفعة واحدة من ملف إكسيل بكل سرعة.',
-    },
-    {
-      step: '03',
-      title: 'حدد قيمة الاشتراكات',
-      desc: 'اضبط مبالغ الرسوم الشهرية التلقائية للشقق أو المحلات التجارية.',
-    },
-    {
-      step: '04',
-      title: 'تابع الدفعات والمصاريف',
-      desc: 'سجل السداد، أصدر إيصالات واتساب، وراقب سيولة الصندوق أولاً بأول.',
-    },
-  ];
+  const handlePreviewTab = (tab: 'admin' | 'resident') => {
+    setPreviewTab(tab);
+    trackEvent('preview_tab_switch', { tab });
+  };
 
-  const faqs = [
-    {
-      q: 'هل يدعم البرنامج إدارة أكثر من مبنى في نفس الوقت؟',
-      a: 'نعم بالتأكيد. منصة "صندوقي" تدعم تعدد المباني والمجمعات بحسابات مستقلة تماماً، ومثالية للجان المباني، والملاك، وشركات إدارة الأملاك.',
-    },
-    {
-      q: 'كيف يضمن النظام خصوصية بيانات السكان والمحلات؟',
-      a: 'يمتلك كل ساكن أو محل بوابة دخول خاصة تقتصر على عرض اشتراكاته وإيصالاته الخاصة فقط، ولا يمكن لأي ساكن رؤية دفعات أو خصوصيات جيرانه.',
-    },
-    {
-      q: 'هل يمكنني إرسال إيصال السداد للساكن عبر تطبيق WhatsApp؟',
-      a: 'نعم، فور حفظ أي دفعة، ينشئ النظام إيصالاً رسمياً مع زر إرسال مباشر يفتح تطبيق واتساب برسالة منسقة تشمل رقم الإيصال، المبلغ، والتاريخ.',
-    },
-    {
-      q: 'لدي ملف إكسيل قديم للحسابات، هل يمكنني رفعه؟',
-      a: 'بالتأكيد! يتضمن النظام أداة استيراد ذكية تدعم ملفات (.xlsx, .csv)، تفحص البيانات تلقائياً وتمنع تكرار أي سجلات قبل الحفظ النهائي.',
-    },
-    {
-      q: 'هل يعمل النظام بسلاسة على الهواتف الذكية؟',
-      a: 'نعم، صُمم "صندوقي" بفلسفة Mobile-First ليعمل كأنه تطبيق هاتف مخصص على آيفون وأندرويد دون الحاجة لأي تنزيل أو إعداد معقد.',
-    },
-  ];
+  const handleCycleChange = (cycle: BillingCycle) => {
+    setBillingCycle(cycle);
+    trackEvent('billing_cycle_toggle', { cycle });
+  };
+
+  const handlePlanClick = (planId: string) => {
+    trackEvent('plan_selected', { planId, cycle: billingCycle });
+    onSelectPlan(planId, billingCycle);
+  };
+
+  const handleFaqToggle = (index: number) => {
+    const next = openFaqIndex === index ? null : index;
+    setOpenFaqIndex(next);
+    trackEvent('faq_toggled', { index, open: next !== null });
+  };
 
   return (
-    <div className="dark-zone min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-amber-200 selection:text-amber-950 overflow-x-hidden">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans overflow-x-hidden">
+        {/* 0. Bright Daylight Cinematic Logo Entrance */}
+        <AnimatePresence>
+          {showIntro && (
+            <motion.div
+              key="cinematic-intro"
+              initial={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 1.03 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              onClick={() => setShowIntro(false)}
+              className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#F8FAFC] cursor-pointer overflow-hidden"
+              role="button"
+              aria-label="تخطي المقدمة"
+            >
+              <motion.img
+                src={heroBuildingImg}
+                alt=""
+                initial={{ scale: 1.08, opacity: 0.92 }}
+                animate={{ scale: 1.0, opacity: 1 }}
+                transition={{ duration: 2.6, ease: 'easeOut' }}
+                className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+              />
+              {/* Airy white frosted veil — bright, optimistic, razor-sharp logo contrast */}
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.72) 0%, rgba(248,250,252,0.58) 55%, rgba(241,245,249,0.82) 100%)',
+                }}
+              />
 
-      {/* 1. Header (داكن مدمج ومتجاوب) */}
-      <header className="sticky top-0 z-50 bg-[#070b14]/90 backdrop-blur-xl border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2 cursor-pointer select-none shrink-0"
-          >
-            <BrandMark size={32} />
-            <div>
-              <span className="text-base sm:text-lg font-black text-white tracking-tight leading-tight block whitespace-nowrap">صندوقي</span>
-              <span className="text-[10px] text-slate-400 font-medium hidden sm:block">إدارة أموال المباني</span>
+              <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.78, rotateY: -22 }}
+                  animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  className="relative"
+                >
+                  <div
+                    className="absolute -inset-6 rounded-full bg-blue-500/20 blur-2xl glow-breathe pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <BrandMark size={92} className="relative drop-shadow-[0_18px_32px_rgba(37,99,235,0.32)]" />
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="space-y-1.5"
+                >
+                  <div className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A]">
+                    صندوقي
+                  </div>
+                  <div className="text-xs sm:text-sm font-semibold text-[#2563EB]">
+                    إدارة العمارات وصناديق المباني بوضوح وشفافية
+                  </div>
+                </motion.div>
+
+                <div className="w-40 h-1 rounded-full bg-[#E2E8F0] overflow-hidden mt-2">
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 2.4, ease: [0.22, 1, 0.36, 1] }}
+                    className="h-full origin-right bg-gradient-to-l from-[#2563EB] to-[#0D9488]"
+                  />
+                </div>
+              </div>
+
+              <span className="absolute bottom-6 text-[11px] font-semibold text-[#475569]">
+                اضغط في أي مكان للتخطي
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 1. Clean White Sticky Header */}
+        <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-[#E2E8F0]">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BrandMark size={32} />
+              <span className="text-lg font-extrabold text-[#0F172A] tracking-tight">صندوقي</span>
+            </button>
+
+            <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#64748B]">
+              <button
+                type="button"
+                onClick={() => scrollToSection('features')}
+                className="hover:text-[#2563EB] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                المميزات
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('pricing')}
+                className="hover:text-[#2563EB] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                الأسعار
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('faq')}
+                className="hover:text-[#2563EB] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                الأسئلة
+              </button>
+            </nav>
+
+            <div className="hidden md:flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleLoginClick('header')}
+                className="px-4 py-2 text-sm font-bold text-[#334155] hover:text-[#2563EB] rounded-xl hover:bg-[#F1F5F9] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                دخول
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrimaryCta('header')}
+                className="btn-3d px-4 py-2 text-sm font-bold rounded-xl whitespace-nowrap cursor-pointer"
+              >
+                جرّب مجاناً
+              </button>
             </div>
-          </div>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-300">
-            <button onClick={() => scrollToSection('features')} className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap">المميزات</button>
-            <button onClick={() => scrollToSection('how-it-works')} className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap">كيف يعمل</button>
-            <button onClick={() => scrollToSection('preview')} className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap">معاينة النظام</button>
-            <button onClick={() => scrollToSection('pricing')} className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap">الأسعار</button>
-            <button onClick={() => scrollToSection('faq')} className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap">الأسئلة الشائعة</button>
-          </nav>
-
-          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <button
-              onClick={onOpenLogin}
-              className="whitespace-nowrap min-h-[40px] px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-bold text-stone-200 hover:text-white transition-colors cursor-pointer"
-            >
-              تسجيل الدخول
-            </button>
-            <button
-              onClick={onStartDemo}
-              className="whitespace-nowrap btn-3d min-h-[38px] sm:min-h-[44px] px-3 sm:px-5 py-1.5 text-xs sm:text-sm font-black rounded-xl cursor-pointer inline-flex items-center justify-center"
-            >
-              ابدأ الآن
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center p-1.5 text-stone-200 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
-              aria-label="القائمة الرئيسية"
+              type="button"
+              onClick={() => setMobileMenuOpen(v => !v)}
+              aria-label="القائمة"
+              className="md:hidden w-10 h-10 rounded-xl border border-[#E2E8F0] flex items-center justify-center text-[#0F172A] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
-        </div>
 
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-[#0b1224] border-t border-white/10 px-4 pt-2 pb-4 space-y-2 shadow-2xl">
-            <div className="grid grid-cols-2 gap-1.5">
-              {[
-                ['features', 'المميزات'],
-                ['how-it-works', 'كيف يعمل'],
-                ['preview', 'معاينة النظام'],
-                ['pricing', 'الأسعار'],
-                ['faq', 'الأسئلة الشائعة'],
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  onClick={() => scrollToSection(id)}
-                  className="w-full min-h-[42px] text-right px-3 text-xs font-semibold text-stone-200 hover:bg-white/10 rounded-xl"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="pt-2 border-t border-white/10 grid grid-cols-2 gap-2">
-              <button
-                onClick={() => { setMobileMenuOpen(false); onOpenLogin(); }}
-                className="w-full min-h-[42px] py-2 text-center text-xs font-bold text-white btn-ghost-3d rounded-xl"
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="md:hidden border-t border-[#E2E8F0] bg-white overflow-hidden"
               >
-                تسجيل الدخول
-              </button>
-              <button
-                onClick={() => { setMobileMenuOpen(false); onStartDemo(); }}
-                className="btn-3d w-full min-h-[42px] py-2 text-center text-xs font-black rounded-xl"
-              >
-                ابدأ مجاناً
-              </button>
-            </div>
-          </div>
-        )}
-      </header>
+                <div className="p-4 space-y-2 text-sm font-bold text-[#334155]">
+                  <button type="button" onClick={() => scrollToSection('features')} className="block w-full text-right py-2">المميزات</button>
+                  <button type="button" onClick={() => scrollToSection('pricing')} className="block w-full text-right py-2">الأسعار</button>
+                  <button type="button" onClick={() => scrollToSection('faq')} className="block w-full text-right py-2">الأسئلة</button>
+                  <div className="pt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLoginClick('mobile_menu')}
+                      className="flex-1 py-2.5 rounded-xl border border-[#E2E8F0] text-[#0F172A]"
+                    >
+                      دخول
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePrimaryCta('mobile_menu')}
+                      className="flex-1 py-2.5 rounded-xl bg-[#2563EB] text-white"
+                    >
+                      جرّب مجاناً
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </header>
 
-      {/* 2. Hero ثلاثي الأبعاد - مدمج وأنيق على التلفون */}
-      <section className="relative mesh-dark text-white pt-6 sm:pt-16 pb-8 sm:pb-24 px-4 sm:px-6 overflow-hidden">
-        <div className="absolute inset-x-0 bottom-0 h-[60%] grid-floor pointer-events-none" aria-hidden="true" />
-        <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-amber-500/20 blur-3xl glow-pulse pointer-events-none" aria-hidden="true" />
-        <div className="absolute top-40 -right-20 w-80 h-80 rounded-full bg-indigo-500/20 blur-3xl glow-pulse pointer-events-none" aria-hidden="true" />
-
-        <div className="relative max-w-4xl mx-auto text-center space-y-2.5 sm:space-y-6">
-          <p className="text-[11px] sm:text-xs font-bold tracking-wide text-amber-300">
-            منصة إدارة أموال وصناديق المباني
-          </p>
-
-          <h1 className="text-[1.65rem] sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.28] sm:leading-[1.15] text-balance">
-            إدارة صندوق المبنى
-            <span className="block mt-0.5 sm:mt-1 text-gold-grad">أسهل وأوضح من أي وقت</span>
-          </h1>
-
-          <p className="text-xs sm:text-lg text-stone-300 max-w-2xl mx-auto leading-relaxed px-1">
-            الاشتراكات، الدفعات، والمصاريف من جوالك بشفافية تامة.
-          </p>
-
-          <div className="pt-1 sm:pt-4 grid grid-cols-2 sm:flex sm:flex-row items-center justify-center gap-2 sm:gap-3 max-w-sm mx-auto sm:max-w-none">
-            <button
-              onClick={onStartDemo}
-              className="btn-3d w-full sm:w-auto min-h-[44px] sm:min-h-[52px] px-4 sm:px-7 py-2 text-xs sm:text-base font-black rounded-xl sm:rounded-2xl flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <span>ابدأ مجاناً</span>
-              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-            <button
-              onClick={() => scrollToSection('preview')}
-              className="btn-ghost-3d w-full sm:w-auto min-h-[44px] sm:min-h-[52px] px-4 sm:px-6 py-2 text-xs sm:text-base font-bold rounded-xl sm:rounded-2xl flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white text-white" />
-              <span>معاينة حية</span>
-            </button>
-          </div>
-
-          <p className="hidden sm:block text-xs text-stone-400 font-medium">
-            بدون بطاقة ائتمان · جاهز بدقيقة · متوافق مع الجوال
-          </p>
-        </div>
-
-        {/* مشهد المعاينة */}
-        <div id="preview" className="relative max-w-5xl mx-auto mt-5 sm:mt-16">
-          <div className="flex items-center justify-center mb-3.5 sm:mb-6">
-            <div className="glass-dark p-1 rounded-xl flex items-center text-[11px] sm:text-xs font-bold">
-              <button
-                onClick={() => setPreviewTab('admin')}
-                className={`min-h-[36px] px-3.5 sm:px-4 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-                  previewTab === 'admin' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-300 hover:text-white'
-                }`}
-              >
-                لوحة تحكم المدير
-              </button>
-              <button
-                onClick={() => setPreviewTab('resident')}
-                className={`min-h-[36px] px-3.5 sm:px-4 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-                  previewTab === 'resident' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-300 hover:text-white'
-                }`}
-              >
-                بوابة الساكن الخاصة
-              </button>
-            </div>
-          </div>
-
+        {/* 2. Spacious Bright Daylight Hero */}
+        <section className="relative min-h-[76vh] sm:min-h-[82vh] flex items-center justify-center px-4 sm:px-6 py-16 sm:py-24 overflow-hidden border-b border-[#E2E8F0]">
+          <img
+            src={heroBuildingImg}
+            alt="مجمع سكني حديث في ضوء الصباح"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-55 pointer-events-none"
+          />
+          {/* Luminous snow-white radial veil for uplifting Dribbble look & crisp contrast */}
           <div
-            className="scene-3d relative"
-            ref={sceneRef}
-            onPointerMove={handlePointerMove}
-            onPointerLeave={handlePointerLeave}
-            style={{ ['--rx' as string]: '10deg', ['--ry' as string]: '0deg' }}
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 45%, rgba(255,255,255,0.88) 0%, rgba(248,250,252,0.80) 56%, rgba(248,250,252,0.94) 100%)',
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/60 via-transparent to-[#F8FAFC] pointer-events-none"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 h-[40%] grid-floor-3d opacity-70 pointer-events-none"
+            aria-hidden="true"
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
+            className="relative z-10 max-w-4xl mx-auto text-center flex flex-col items-center gap-6 sm:gap-7"
           >
-            {/* عملات طافية على الشاشات المتوسطة والكبيرة فقط */}
-            <Coin3D size={64} className="absolute -top-8 right-2 sm:right-6 float-3d z-20 hidden sm:block" />
-            <Coin3D size={38} className="absolute top-1/3 -left-4 sm:-left-8 float-3d-slow z-20 hidden sm:block" />
-            <Coin3D size={26} className="absolute bottom-10 right-6 sm:right-16 float-3d z-20 hidden sm:block" />
-
-            {/* بطاقات إحصاء زجاجية طافية */}
-            <div className="hidden md:block absolute -left-6 top-10 z-30 float-3d" style={{ transform: 'translateZ(90px)' }}>
-              <div className="glass-3d rounded-2xl px-4 py-3 w-48">
-                <div className="text-[11px] text-slate-500 font-semibold">نسبة التحصيل</div>
-                <div className="text-2xl font-black text-emerald-600 tabular-nums">77%</div>
-                <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                  <div className="h-full w-[77%] rounded-full bg-gradient-to-l from-emerald-400 to-emerald-600" />
-                </div>
-              </div>
-            </div>
-            <div className="hidden md:block absolute -right-8 bottom-16 z-30 float-3d-slow" style={{ transform: 'translateZ(110px)' }}>
-              <div className="glass-3d rounded-2xl px-4 py-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl icon-3d flex items-center justify-center">
-                  <CheckCircle2 className="w-4.5 h-4.5 text-amber-700" />
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 font-semibold">إيصال جديد</div>
-                  <div className="text-sm font-black text-slate-900">150 ₪ · إرسال واتساب</div>
-                </div>
-              </div>
+            <div className="inline-flex items-center gap-3">
+              <BrandMark size={44} className="drop-shadow-[0_10px_22px_rgba(37,99,235,0.28)]" />
+              <span className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
+                صندوقي
+              </span>
             </div>
 
-            {/* شاشة المعاينة */}
-            <div className="tilt-stage glass-3d rounded-2xl sm:rounded-3xl overflow-hidden text-slate-900">
-              <div className="bg-slate-100 px-3 sm:px-4 py-2 sm:py-3 border-b border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-rose-400" />
-                  <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400" />
-                  <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400" />
-                  <span className="font-mono text-[10px] sm:text-[11px] text-slate-400 mr-1 sm:mr-2">sandoqi.app/demo</span>
-                </div>
-                <span className="text-amber-400 font-bold text-[10px] sm:text-[11px]">
-                  معاينة تفاعلية
-                </span>
-              </div>
+            <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-extrabold text-[#0F172A] leading-[1.3] sm:leading-[1.22] tracking-tight max-w-3xl text-balance">
+              إدارة عماراتك واشتراكاتك
+              <span className="block mt-2 sm:mt-3 text-[#2563EB]">
+                بواجهة حديثة وإيصال واتساب فوري
+              </span>
+            </h1>
 
-              <div className="p-3 sm:p-6 lg:p-8 bg-slate-50">
-                {previewTab === 'admin' ? (
-                  <div className="space-y-2.5 sm:space-y-6">
-                    <div className="flex items-center justify-between gap-2 bg-white p-2.5 sm:p-4 rounded-xl border border-slate-200">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-stone-950 flex items-center justify-center shrink-0">
-                          <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-black text-slate-900 text-xs sm:text-base truncate">برج الياسمين السكني</div>
-                          <div className="text-[10px] sm:text-xs text-slate-500 truncate">12 شقة · 4 محلات · 150 ₪</div>
-                        </div>
-                      </div>
-                      <button
-                        onClick={onStartDemo}
-                        className="btn-3d text-[10px] sm:text-xs font-black px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        + دفعة
-                      </button>
-                    </div>
+            <p className="text-sm sm:text-lg lg:text-xl text-[#475569] leading-[1.8] max-w-2xl">
+              تابع إشغال الشقق والمحلات، التحصيل الشهري، المتأخرات، وطلبات الصيانة من شاشة واحدة واضحة مع بوابة خاصة لكل ساكن.
+            </p>
 
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-                      <div className="bg-white p-2.5 sm:p-4 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 block">المطلوب</span>
-                        <div className="text-sm sm:text-xl font-black text-slate-900 tabular-nums mt-0.5">18,600 ₪</div>
-                        <span className="text-[10px] text-slate-400 mt-0.5 hidden sm:block">اشتراكات مستحقة</span>
-                      </div>
-                      <div className="bg-white p-2.5 sm:p-4 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 block">المدفوع</span>
-                        <div className="text-sm sm:text-xl font-black text-emerald-700 tabular-nums mt-0.5">14,250 ₪</div>
-                        <span className="text-[10px] text-emerald-700 font-bold mt-0.5 hidden sm:block">نسبة التحصيل: 77%</span>
-                      </div>
-                      <div className="bg-white p-2.5 sm:p-4 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 block">المتأخرات</span>
-                        <div className="text-sm sm:text-xl font-black text-rose-600 tabular-nums mt-0.5">4,350 ₪</div>
-                        <span className="text-[10px] text-rose-600 mt-0.5 hidden sm:block">3 وحدات متأخرة</span>
-                      </div>
-                      <div className="bg-white p-2.5 sm:p-4 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 block">رصيد الصندوق</span>
-                        <div className="text-sm sm:text-xl font-black text-amber-700 tabular-nums mt-0.5">8,950 ₪</div>
-                        <span className="text-[10px] text-amber-700 font-bold mt-0.5 hidden sm:block">السيولة النقدية المتاحة</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-white rounded-xl border border-slate-200 p-2.5 sm:p-4">
-                      <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100">
-                        <span className="text-[11px] sm:text-xs font-bold text-slate-800">آخر الدفعات</span>
-                        <span className="hidden sm:inline text-[11px] text-amber-700 font-bold">تحديث فوري</span>
-                      </div>
-                      <div className="space-y-1.5 sm:space-y-2.5">
-                        {[
-                          { ini: 'ش 4', name: 'خالد عبد الرحمن', meta: '03-2026 · نقداً', amt: '150 ₪', rc: '#2026-042' },
-                          { ini: 'م 1', name: 'صيدلية النور', meta: '03-2026 · بنكي', amt: '300 ₪', rc: '#2026-041' },
-                          { ini: 'ش 8', name: 'طارق العبد', meta: '02-2026 · محفظة', amt: '150 ₪', rc: '#2026-040', hideMobile: true },
-                        ].map((p, i, arr) => (
-                          <div
-                            key={p.rc}
-                            className={`${p.hideMobile ? 'hidden sm:flex' : 'flex'} items-center justify-between text-xs py-1 ${i < arr.length - 1 ? 'sm:border-b border-slate-100' : ''}`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-[10px] shrink-0">
-                                {p.ini}
-                              </div>
-                              <div className="min-w-0">
-                                <span className="font-bold text-slate-900 block text-[11px] sm:text-xs truncate">{p.name}</span>
-                                <span className="text-[10px] text-slate-500">{p.meta}</span>
-                              </div>
-                            </div>
-                            <div className="text-left shrink-0">
-                              <span className="font-bold text-emerald-700 block tabular-nums text-[11px] sm:text-xs">{p.amt}</span>
-                              <span className="text-[10px] text-slate-400 font-mono hidden sm:block">إيصال {p.rc}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 sm:space-y-4">
-                    <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl icon-3d flex items-center justify-center font-black text-stone-950 text-xs">
-                            ش 4
-                          </div>
-                          <div>
-                            <div className="font-bold text-slate-900 text-xs sm:text-sm">مرحباً خالد عبد الرحمن</div>
-                            <div className="text-[10px] sm:text-xs text-slate-500">شقة 4 · الطابق الثاني</div>
-                          </div>
-                        </div>
-                        <span className="text-emerald-700 text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
-                          مسدد ✓
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                      <div className="bg-white p-2.5 sm:p-3.5 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] text-slate-500 block">الاشتراك</span>
-                        <span className="text-xs sm:text-base font-black text-slate-900 block mt-0.5 tabular-nums">150 ₪</span>
-                      </div>
-                      <div className="bg-white p-2.5 sm:p-3.5 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] text-slate-500 block">المدفوع</span>
-                        <span className="text-xs sm:text-base font-black text-emerald-700 block mt-0.5 tabular-nums">1,800 ₪</span>
-                      </div>
-                      <div className="bg-white p-2.5 sm:p-3.5 rounded-xl border border-slate-200">
-                        <span className="text-[10px] sm:text-[11px] text-slate-500 block">المتبقي</span>
-                        <span className="text-xs sm:text-base font-black text-slate-700 block mt-0.5 tabular-nums">0 ₪</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 sm:p-3 text-[11px] sm:text-xs text-blue-700 flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
-                      <span>خصوصية تامة: بياناتك وإيصالاتك متاحة لك فقط.</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. المشكلة مقابل الحل */}
-      <section className="py-6 sm:py-20 px-3 sm:px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-4 sm:mb-12">
-            <h2 className="text-lg sm:text-4xl font-black text-slate-900 tracking-tight text-balance">
-              لماذا يحتاج مبناك إلى <span className="text-gold-grad">"صندوقي"</span>؟
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:gap-6">
-            <div className="bg-slate-50 p-3 sm:p-6 rounded-xl sm:rounded-2xl border border-rose-200/80 space-y-2 sm:space-y-4">
-              <div className="flex items-center gap-1.5 text-rose-600 font-bold text-[11px] sm:text-sm">
-                <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span>قبل صندوقي</span>
-              </div>
-              <ul className="space-y-1.5 sm:space-y-3 text-[11px] sm:text-sm text-stone-300">
-                {[
-                  ['دفاتر مبعثرة', 'دفاتر ورقية وفواتير مبعثرة وسهلة الضياع.'],
-                  ['خلافات الدفعات', 'خلافات مع الجيران حول الدفعات السابقة.'],
-                  ['إكسيل معقد', 'ملفات إكسيل معقدة وصعبة من الجوال.'],
-                  ['رصيد غير واضح', 'صعوبة معرفة الرصيد الفعلي للصندوق.'],
-                ].map(([short, full], i) => (
-                  <li key={i} className={`flex items-start gap-1.5 ${i === 3 ? 'hidden sm:flex' : ''}`}>
-                    <span className="text-rose-500 font-black shrink-0">✕</span>
-                    <span className="sm:hidden">{short}</span>
-                    <span className="hidden sm:inline">{full}</span>
-                  </li>
-                ))}
-              </ul>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 sm:gap-4 w-full sm:w-auto pt-2">
+              <motion.button
+                type="button"
+                onClick={() => handlePrimaryCta('hero')}
+                whileHover={{ y: -2, scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                className="btn-3d shine-wrap font-bold text-sm sm:text-base min-h-[52px] sm:min-h-[54px] px-7 sm:px-9 rounded-2xl inline-flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
+              >
+                <span>جرّب الحساب مجاناً</span>
+                <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              </motion.button>
+              <motion.button
+                type="button"
+                onClick={() => {
+                  trackEvent('landing_cta_click', { location: 'hero_pricing_link' });
+                  scrollToSection('pricing');
+                }}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                className="btn-ghost-3d text-sm sm:text-base font-bold min-h-[52px] sm:min-h-[54px] px-6 sm:px-7 rounded-2xl cursor-pointer whitespace-nowrap"
+              >
+                شاهد الأسعار
+              </motion.button>
             </div>
 
-            <div className="relative bg-slate-950 text-white p-3 sm:p-6 rounded-xl sm:rounded-2xl border border-amber-500/40 space-y-2 sm:space-y-4 overflow-hidden">
-              <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-amber-500/20 blur-3xl pointer-events-none" aria-hidden="true" />
-              <div className="relative flex items-center gap-1.5 text-amber-300 font-bold text-[11px] sm:text-sm">
-                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
-                <span>مع صندوقي</span>
-              </div>
-              <ul className="relative space-y-1.5 sm:space-y-3 text-[11px] sm:text-sm text-stone-200">
-                {[
-                  ['إيصال واتساب فوري', 'إيصال رقمي فوري يُرسل عبر WhatsApp.'],
-                  ['كشف حساب لحظي', 'كشف حساب لحظي لكل شقة ومحل بضغطة زر.'],
-                  ['بوابة خاصة للساكن', 'بوابة خاصة لكل ساكن لمتابعة رصيده.'],
-                  ['تقارير جاهزة', 'تقارير واضحة جاهزة للطباعة والمشاركة.'],
-                ].map(([short, full], i) => (
-                  <li key={i} className={`flex items-start gap-1.5 ${i === 3 ? 'hidden sm:flex' : ''}`}>
-                    <span className="text-amber-400 font-black shrink-0">✓</span>
-                    <span className="sm:hidden">{short}</span>
-                    <span className="hidden sm:inline">{full}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
+            <p className="text-xs sm:text-sm text-[#64748B] font-medium pt-1">
+              يعمل من الجوال دون تنزيل · استيراد Excel · بدون بطاقة ائتمان للتجربة
+            </p>
+          </motion.div>
+        </section>
 
-      {/* 4. المميزات - بلاطات أنظف بدون نصوص مقطوعة على التلفون */}
-      <section id="features" className="py-6 sm:py-24 px-3 sm:px-6 bg-slate-50 relative overflow-hidden">
-        <div className="max-w-6xl mx-auto relative">
-          <div className="text-center max-w-2xl mx-auto mb-4 sm:mb-14">
-            <h2 className="text-lg sm:text-4xl font-black text-slate-900 tracking-tight text-balance">
-              كل ما تحتاجه لإدارة الصندوق
-            </h2>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
-            {features.map((item, idx) => {
-              const Icon = item.icon;
-              const isLastOdd = idx === features.length - 1;
-              return (
-                <div
-                  key={idx}
-                  className={`lift-3d group bg-white p-2.5 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-200 flex flex-row items-center gap-2 sm:flex-col sm:items-start sm:gap-0 ${
-                    isLastOdd ? 'col-span-2 lg:col-span-1' : ''
-                  }`}
-                >
-                  <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl icon-3d flex items-center justify-center shrink-0 sm:mb-5">
-                    <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-stone-950" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-[11px] sm:text-base font-black text-slate-900 sm:mb-1 leading-snug">{item.title}</h3>
-                    <p className="hidden sm:block text-sm text-slate-500 leading-relaxed">{item.desc}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. كيف يعمل - 2×2 مدمج ونظيف */}
-      <section id="how-it-works" className="py-6 sm:py-24 px-3 sm:px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center max-w-xl mx-auto mb-4 sm:mb-14">
-            <h2 className="text-lg sm:text-4xl font-black text-slate-900 tracking-tight">كيف يعمل؟</h2>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-5">
-            {steps.map((s, i) => (
-              <div key={i} className="bg-slate-950 text-white p-3 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-200 flex flex-col">
-                <span className="text-base sm:text-3xl font-black text-gold-grad font-mono mb-0.5 sm:mb-4">{s.step}</span>
-                <h3 className="text-[11px] sm:text-base font-black text-white sm:mb-1 leading-snug">{s.title}</h3>
-                <p className="hidden sm:block text-xs text-stone-400 leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Pricing Section */}
-      <section id="pricing" className="py-6 sm:py-20 px-3 sm:px-6 bg-slate-50">
-        <div className="max-w-5xl mx-auto">
-          <Reveal>
-            <div className="text-center max-w-xl mx-auto mb-4 sm:mb-12">
-              <h2 className="text-lg sm:text-4xl font-black text-slate-900">
-                خطط أسعار تناسب كل مبنى
+        {/* 2.5 Dedicated Spacious 3D Interactive Dribbble Dashboard Preview */}
+        <section className="relative px-4 sm:px-6 py-14 sm:py-20 border-b border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+          <div className="max-w-4xl mx-auto">
+            <div className="text-center mb-10 sm:mb-12 space-y-2">
+              <h2 className="text-xl sm:text-3xl font-extrabold text-[#0F172A]">
+                معاينة تفاعلية للوحة المدير وبوابة الساكن
               </h2>
-              <div className="mt-3 sm:mt-5 inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
-                <button
-                  onClick={() => setBillingCycle('monthly')}
-                  className={`min-h-[34px] px-3.5 sm:px-4 py-1 rounded-lg transition-all cursor-pointer ${
-                    billingCycle === 'monthly' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-300 hover:text-white'
-                  }`}
+              <p className="text-xs sm:text-sm text-[#64748B]">
+                حرّك المؤشر أو بدّل بين التبويبين لمشاهدة كيف يعمل النظام بوضوح.
+              </p>
+            </div>
+
+            <div
+              ref={stageRef}
+              onPointerMove={handleStageMove}
+              onPointerLeave={handleStageLeave}
+              className="scene-3d relative mx-auto max-w-3xl"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 20, rotateX: 8 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                style={{ rotateX, rotateY }}
+                className="preserve-3d relative"
+              >
+                {/* Floating Z-Depth Occupancy Badge (well outside frame) */}
+                <div
+                  className="hidden xl:block absolute -left-44 top-12 z-30 float-3d pointer-events-none"
+                  style={{ transform: 'translateZ(40px)' }}
                 >
-                  دفع شهري
-                </button>
-                <button
-                  onClick={() => setBillingCycle('yearly')}
-                  className={`min-h-[34px] px-3.5 sm:px-4 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                    billingCycle === 'yearly' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-300 hover:text-white'
-                  }`}
+                  <div className="card-3d px-4 py-3 w-36">
+                    <div className="text-[11px] text-[#64748B] font-semibold">نسبة الإشغال</div>
+                    <div className="text-xl font-extrabold text-[#0D9488] tabular-nums leading-tight">92%</div>
+                    <div className="mt-2 h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                      <div className="h-full w-[92%] rounded-full bg-[#0D9488]" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Floating Z-Depth Receipt Badge (well outside frame) */}
+                <div
+                  className="hidden xl:flex absolute -right-52 bottom-10 z-30 float-3d-slow card-3d px-3.5 py-2.5 items-center gap-2.5 pointer-events-none"
+                  style={{ transform: 'translateZ(48px)' }}
                 >
-                  <span>دفع سنوي</span>
-                  <span className={`text-[10px] font-bold ${billingCycle === 'yearly' ? 'text-stone-950/80' : 'text-amber-300'}`}>
-                    (وفّر 25%)
-                  </span>
-                </button>
+                  <div className="w-8 h-8 rounded-xl icon-3d flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                  <div className="text-[11px] leading-tight">
+                    <div className="text-[#64748B] font-semibold">إيصال واتساب</div>
+                    <div className="font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">
+                      <bdi dir="ltr">₪150</bdi> · تم الإرسال
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bright White Preview Window */}
+                <div className="card-3d overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E2E8F0]">
+                      {(['admin', 'resident'] as const).map(tab => {
+                        const active = previewTab === tab;
+                        return (
+                          <button
+                            key={tab}
+                            type="button"
+                            onClick={() => handlePreviewTab(tab)}
+                            className={`relative px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                              active ? 'text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="previewTabPill"
+                                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                                className="absolute inset-0 bg-[#2563EB] rounded-lg"
+                              />
+                            )}
+                            <span className="relative z-10">
+                              {tab === 'admin' ? 'لوحة المدير' : 'بوابة الساكن'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="text-[11px] text-[#64748B] font-semibold">بيانات توضيحية</span>
+                  </div>
+
+                  <div className="p-4 sm:p-6 bg-white">
+                    <AnimatePresence mode="wait">
+                      {previewTab === 'admin' ? (
+                        <motion.div
+                          key="admin"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ duration: 0.22 }}
+                          className="space-y-4"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F1F5F9]">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-10 h-10 rounded-xl icon-3d flex items-center justify-center shrink-0">
+                                <Building2 className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <div className="text-sm font-extrabold text-[#0F172A]">برج الياسمين السكني</div>
+                                <div className="text-xs text-[#64748B]">12 شقة · 4 محلات · <bdi dir="ltr">₪150</bdi></div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handlePrimaryCta('preview')}
+                              className="text-xs font-bold px-3.5 py-2 rounded-xl bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors cursor-pointer"
+                            >
+                              + تسجيل دفعة
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            {[
+                              { label: 'الإشغال', val: '92%', cls: 'text-[#0D9488]' },
+                              { label: 'المحصّل', val: '₪14,250', cls: 'text-[#166534]' },
+                              { label: 'المتأخرات', val: '₪4,350', cls: 'text-[#991B1B]' },
+                              { label: 'الصندوق', val: '₪8,950', cls: 'text-[#2563EB]' },
+                            ].map(k => (
+                              <div key={k.label} className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
+                                <div className="text-[11px] font-semibold text-[#64748B]">{k.label}</div>
+                                <div className={`text-base font-extrabold tabular-nums mt-0.5 ${k.cls}`}>
+                                  <bdi dir="ltr">{k.val}</bdi>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] text-xs">
+                            {[
+                              { unit: 'ش 4', name: 'خالد عبد الرحمن', method: 'نقداً', amount: '₪150', badge: 'مدفوع', badgeCls: 'bg-[#DCFCE7] text-[#166534]' },
+                              { unit: 'م 1', name: 'صيدلية النور', method: 'تحويل بنكي', amount: '₪300', badge: 'مدفوع', badgeCls: 'bg-[#DCFCE7] text-[#166534]' },
+                            ].map(r => (
+                              <div key={r.unit} className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className="px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[10px] font-bold text-[#0F172A] shrink-0">
+                                    {r.unit}
+                                  </span>
+                                  <span className="font-bold text-[#0F172A] truncate">{r.name}</span>
+                                  <span className="hidden sm:inline text-[11px] text-[#64748B]">{r.method}</span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.badgeCls}`}>{r.badge}</span>
+                                  <span className="font-extrabold text-[#0F172A] tabular-nums">
+                                    <bdi dir="ltr">{r.amount}</bdi>
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="resident"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ duration: 0.22 }}
+                          className="space-y-4"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F1F5F9]">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-10 h-10 rounded-xl icon-3d-teal flex items-center justify-center shrink-0">
+                                <ShieldCheck className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <div className="text-sm font-extrabold text-[#0F172A]">خالد عبد الرحمن</div>
+                                <div className="text-xs text-[#64748B]">شقة 4 · برج الياسمين السكني</div>
+                              </div>
+                            </div>
+                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#166534]">
+                              الحساب مسدّد
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2.5">
+                            {[
+                              { label: 'الاشتراك', val: '₪150', cls: 'text-[#0F172A]' },
+                              { label: 'المدفوع', val: '₪450', cls: 'text-[#166534]' },
+                              { label: 'المتبقي', val: '₪0', cls: 'text-[#0D9488]' },
+                            ].map(k => (
+                              <div key={k.label} className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
+                                <div className="text-[11px] font-semibold text-[#64748B]">{k.label}</div>
+                                <div className={`text-base font-extrabold tabular-nums mt-0.5 ${k.cls}`}>
+                                  <bdi dir="ltr">{k.val}</bdi>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-center gap-2.5 text-xs text-[#475569]">
+                            <Lock className="w-4 h-4 text-[#2563EB] shrink-0" />
+                            <span>يرى الساكن إيصالاته ورصيده فقط، بخصوصية تامة عن باقي الشقق.</span>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Compact 4-Card Features Grid */}
+        <section id="features" className="px-4 sm:px-6 py-12 sm:py-16 border-b border-[#E2E8F0] bg-white">
+          <div className="max-w-6xl mx-auto">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] mb-6 sm:mb-8">
+              كل ما تحتاجه العمارة في مكان واحد
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {CORE_FEATURES.map((feat, idx) => {
+                const Icon = feat.icon;
+                return (
+                  <motion.div
+                    key={feat.num}
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.3 }}
+                    transition={{ delay: idx * 0.06, duration: 0.35 }}
+                    className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[16px] p-5 lift-3d space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-[#64748B] tabular-nums">{feat.num}</span>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${feat.tone === 'teal' ? 'icon-3d-teal' : 'icon-3d'}`}>
+                        <Icon className="w-5 h-5" />
+                      </div>
+                    </div>
+                    <h3 className="text-sm font-extrabold text-[#0F172A]">{feat.title}</h3>
+                    <p className="text-xs text-[#64748B] leading-relaxed">{feat.desc}</p>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Compact 3-Card Pricing Section */}
+        <section id="pricing" className="px-4 sm:px-6 py-12 sm:py-16 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+                  خطط أسعار واضحة حسب عدد الوحدات
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-1">جميع الميزات متاحة في كل الباقات.</p>
+              </div>
+
+              <div className="inline-flex items-center self-start sm:self-auto bg-white border border-[#E2E8F0] p-1 rounded-xl text-xs font-bold shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                {(['monthly', 'yearly'] as const).map(cycle => {
+                  const active = billingCycle === cycle;
+                  return (
+                    <button
+                      key={cycle}
+                      type="button"
+                      onClick={() => handleCycleChange(cycle)}
+                      className={`relative px-4 py-2 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                        active ? 'text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="billingTogglePill"
+                          transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                          className="absolute inset-0 bg-[#2563EB] rounded-lg"
+                        />
+                      )}
+                      <span className="relative z-10">
+                        {cycle === 'monthly' ? 'دفع شهري' : `سنوي (وفّر حتى ${TOP_DISCOUNT}%)`}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-6 items-stretch">
-            {PLANS.map((plan, idx) => {
-              const price = priceFor(plan, billingCycle);
-              const hl = !!plan.highlighted;
-              return (
-                <Reveal key={plan.id} delay={idx * 80}>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+              {PLANS.map(plan => {
+                const isPro = Boolean(plan.highlighted);
+                const displayPrice = priceFor(plan, billingCycle);
+                const saveAmt = annualSavings(plan);
+                const savePct = savingsPercent(plan);
+                return (
                   <div
-                    className={`hover-lift relative h-full bg-white rounded-2xl p-3.5 sm:p-6 flex flex-col justify-between ${
-                      hl ? 'border-2 border-amber-500 md:-translate-y-2' : 'border border-slate-200'
+                    key={plan.id}
+                    className={`rounded-[16px] p-6 flex flex-col justify-between transition-all ${
+                      isPro ? 'card-3d-amber' : 'saas-card saas-card-interactive'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <span className={`text-[11px] sm:text-xs font-bold ${hl ? 'text-amber-400' : 'text-slate-400'}`}>
-                          {plan.label}
-                        </span>
-                        {hl && (
-                          <span className="text-[10px] font-black text-amber-300">الأكثر طلباً</span>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="text-xs font-bold text-[#2563EB]">{plan.label}</span>
+                        {isPro && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EFF6FF] text-[#1D4ED8]">
+                            الأكثر طلباً
+                          </span>
                         )}
                       </div>
-                      <div className="flex items-baseline justify-between gap-2 sm:block">
-                        <h3 className="text-sm sm:text-xl font-black text-slate-900">{plan.title}</h3>
-                        <div className="flex items-baseline gap-1 sm:my-4 shrink-0">
-                          <span key={`${plan.id}-${billingCycle}`} className="text-xl sm:text-3xl font-black text-slate-900 tabular-nums anim-fade-in">
-                            {plan.currency}{price}
+
+                      <h3 className="text-lg font-extrabold text-[#0F172A]">{plan.title}</h3>
+
+                      <div className="mt-3 flex items-baseline gap-2">
+                        <span className="text-3xl font-extrabold text-[#0F172A] tabular-nums">
+                          <bdi dir="ltr">{plan.currency}{displayPrice}</bdi>
+                        </span>
+                        <span className="text-xs text-[#64748B] font-semibold">/ شهر</span>
+                        {billingCycle === 'yearly' && (
+                          <span className="text-xs text-[#94A3B8] line-through tabular-nums">
+                            <bdi dir="ltr">{plan.currency}{plan.monthly}</bdi>
                           </span>
-                          <span className="text-[10px] sm:text-xs text-slate-400">/ شهر</span>
-                        </div>
+                        )}
                       </div>
-                      <ul className="grid grid-cols-1 gap-1 sm:gap-2.5 text-[11px] sm:text-xs pt-2 sm:pt-3 mt-2 border-t border-slate-200 text-stone-300">
-                        {plan.features.map((f, fIdx) => (
-                          <li key={f} className={`items-center gap-1.5 ${fIdx >= 3 ? 'hidden sm:flex' : 'flex'}`}>
-                            <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+
+                      <p className="text-xs text-[#0D9488] font-semibold mt-1.5 min-h-[18px]">
+                        {billingCycle === 'yearly' ? (
+                          <>
+                            تُدفع <bdi dir="ltr">{plan.currency}{annualTotal(plan)}</bdi> سنوياً — توفر <bdi dir="ltr">{plan.currency}{saveAmt}</bdi> ({savePct}%)
+                          </>
+                        ) : (
+                          'إمكانية التبديل للدفع السنوي في أي وقت'
+                        )}
+                      </p>
+
+                      <ul className="mt-5 pt-4 border-t border-[#E2E8F0] space-y-2.5 text-xs text-[#334155]">
+                        {plan.features.map(f => (
+                          <li key={f} className="flex items-start gap-2">
+                            <Check className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
                             <span>{f}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
+
                     <button
-                      onClick={() => onSelectPlan(plan.id, billingCycle)}
-                      className={`mt-3 sm:mt-6 w-full min-h-[40px] sm:min-h-[44px] py-2 rounded-xl text-xs cursor-pointer transition-all ${
-                        hl
-                          ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 font-black'
-                          : 'bg-slate-50 border border-slate-200 hover:border-amber-500 text-slate-900 font-bold'
+                      type="button"
+                      onClick={() => handlePlanClick(plan.id)}
+                      className={`mt-6 w-full min-h-[46px] rounded-xl text-sm font-bold transition-all cursor-pointer ${
+                        isPro
+                          ? 'btn-3d'
+                          : 'bg-[#EFF6FF] text-[#2563EB] hover:bg-[#2563EB] hover:text-white'
                       }`}
                     >
                       {plan.ctaLabel}
                     </button>
                   </div>
-                </Reveal>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 7. الأسئلة الشائعة */}
-      <section id="faq" className="py-6 sm:py-24 px-3 sm:px-6 bg-white">
-        <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-3.5 sm:mb-12">
-            <h2 className="text-lg sm:text-3xl font-black text-slate-900 tracking-tight">الأسئلة الشائعة</h2>
-          </div>
-          <div className="space-y-1.5 sm:space-y-3">
-            {faqs.map((faq, i) => {
-              const isOpen = openFaqIndex === i;
-              return (
-                <div
-                  key={i}
-                  className={`rounded-xl border overflow-hidden transition-all ${
-                    isOpen ? 'bg-slate-950 text-white border-amber-500/50' : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                >
-                  <button
-                    onClick={() => setOpenFaqIndex(isOpen ? null : i)}
-                    className="w-full min-h-[42px] sm:min-h-[52px] px-3 sm:px-5 py-2 sm:py-3.5 text-right flex items-center justify-between gap-2 text-xs sm:text-sm font-bold cursor-pointer"
-                  >
-                    <span>{faq.q}</span>
-                    <span className={`shrink-0 ${isOpen ? 'text-amber-300' : 'text-slate-400'}`}>
-                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className="px-3 sm:px-5 pb-3 pt-2 text-[11px] sm:text-sm text-stone-300 leading-relaxed border-t border-white/10">
-                      {faq.a}
+        {/* 5. FAQ + Bright CTA Banner + Footer */}
+        <section id="faq" className="px-4 sm:px-6 py-12 sm:py-16 bg-white">
+          <div className="max-w-4xl mx-auto space-y-12">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] mb-5 text-center">
+                الأسئلة الشائعة
+              </h2>
+              <div className="saas-card overflow-hidden divide-y divide-[#E2E8F0]">
+                {FAQS.map((item, idx) => {
+                  const open = openFaqIndex === idx;
+                  return (
+                    <div key={item.q}>
+                      <button
+                        type="button"
+                        onClick={() => handleFaqToggle(idx)}
+                        className="w-full min-h-[52px] px-5 py-3.5 text-right flex items-center justify-between gap-3 text-sm font-bold text-[#0F172A] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                      >
+                        <span>{item.q}</span>
+                        <ChevronDown className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform ${open ? 'rotate-180 text-[#2563EB]' : ''}`} />
+                      </button>
+                      <AnimatePresence>
+                        {open && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-5 pb-4 pt-1 text-xs sm:text-sm text-[#475569] leading-relaxed bg-[#F8FAFC] border-t border-[#E2E8F0]">
+                              {item.a}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+                  );
+                })}
+              </div>
+            </div>
 
-      {/* 8. CTA */}
-      <section className="relative py-7 sm:py-24 px-4 sm:px-6 mesh-dark text-white text-center overflow-hidden">
-        <div className="absolute inset-x-0 bottom-0 h-[70%] grid-floor pointer-events-none" aria-hidden="true" />
-        <div className="relative max-w-2xl mx-auto space-y-3 sm:space-y-5">
-          <div className="hidden sm:flex items-center justify-center gap-3 mb-2">
-            <Coin3D size={44} />
-            <Coin3D size={68} style={{ animationDelay: '-2s' }} />
-            <Coin3D size={36} style={{ animationDelay: '-4s' }} />
+            {/* Bright Royal Blue CTA Card */}
+            <div className="rounded-[20px] bg-gradient-to-l from-[#2563EB] to-[#0D9488] p-7 sm:p-10 text-white text-center shadow-[0_20px_40px_-18px_rgba(37,99,235,0.45)] space-y-5">
+              <div className="space-y-2 max-w-xl mx-auto">
+                <h2 className="text-xl sm:text-2xl font-extrabold">
+                  جرّب صندوقي على عمارتك اليوم
+                </h2>
+                <p className="text-xs sm:text-sm text-blue-50 leading-relaxed">
+                  افتح لوحة المدير وبوابة الساكن الآن بدون بطاقة ائتمان، واختبر تسجيل الدفعات وإيصالات واتساب بنفسك.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handlePrimaryCta('bottom_cta')}
+                  className="w-full sm:w-auto min-h-[48px] px-7 bg-white text-[#2563EB] hover:bg-blue-50 font-extrabold rounded-xl text-sm transition-colors cursor-pointer"
+                >
+                  ابدأ التجربة المجانية
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleLoginClick('bottom_cta')}
+                  className="w-full sm:w-auto min-h-[48px] px-6 border border-white/40 hover:bg-white/10 text-white font-bold rounded-xl text-sm transition-colors cursor-pointer"
+                >
+                  دخول
+                </button>
+              </div>
+            </div>
           </div>
-          <h2 className="text-lg sm:text-4xl font-black leading-tight text-balance">
-            جاهز لتنظيم صندوق <span className="text-gold-grad">مبناك</span>؟
-          </h2>
-          <p className="hidden sm:block text-sm text-stone-300 leading-relaxed max-w-lg mx-auto">
-            انضم لمئات لجان المباني والملاك واستمتع بتوثيق مالي دقيق وشفافية كاملة.
-          </p>
-          <div className="pt-0.5 grid grid-cols-2 sm:flex sm:flex-row items-center justify-center gap-2 sm:gap-3 max-w-sm mx-auto sm:max-w-none">
-            <button
-              onClick={onStartDemo}
-              className="btn-3d w-full sm:w-auto min-h-[44px] sm:min-h-[52px] px-4 sm:px-8 py-2 text-xs sm:text-sm font-black rounded-xl sm:rounded-2xl inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <span>ابدأ مجاناً</span>
-              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-            <button
-              onClick={onOpenLogin}
-              className="btn-ghost-3d w-full sm:w-auto min-h-[44px] sm:min-h-[52px] px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold rounded-xl sm:rounded-2xl cursor-pointer whitespace-nowrap"
-            >
-              تسجيل الدخول
-            </button>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 9. التذييل */}
-      <footer className="bg-[#070b14] text-slate-400 border-t border-white/10 py-4 sm:py-8 px-4 sm:px-6 text-xs">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4">
-          <div className="flex items-center gap-2">
-            <BrandMark size={24} />
-            <span className="font-black text-white text-xs sm:text-sm">صندوقي</span>
-            <span className="text-slate-500 mr-2 hidden sm:inline">· المنصة السحابية الموحدة لإدارة أموال المباني</span>
+        <footer className="mt-auto bg-[#F8FAFC] border-t border-[#E2E8F0] px-4 sm:px-6 py-5 text-xs text-[#64748B]">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <BrandMark size={24} />
+              <span className="font-extrabold text-[#0F172A]">صندوقي</span>
+            </div>
+            <div className="flex items-center gap-5 font-semibold">
+              <button type="button" onClick={() => scrollToSection('features')} className="hover:text-[#2563EB] cursor-pointer">المميزات</button>
+              <button type="button" onClick={() => scrollToSection('pricing')} className="hover:text-[#2563EB] cursor-pointer">الأسعار</button>
+              <button type="button" onClick={() => handleLoginClick('footer')} className="hover:text-[#2563EB] cursor-pointer">تسجيل الدخول</button>
+            </div>
+            <span>© 2027 صندوقي</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3.5 sm:gap-6 font-medium text-[11px] sm:text-xs">
-            <button onClick={() => scrollToSection('features')} className="hover:text-amber-300 cursor-pointer">المميزات</button>
-            <button onClick={() => scrollToSection('pricing')} className="hover:text-amber-300 cursor-pointer">الأسعار</button>
-            <button onClick={() => scrollToSection('faq')} className="hover:text-amber-300 cursor-pointer">الأسئلة الشائعة</button>
-            <button onClick={onOpenLogin} className="hover:text-amber-300 cursor-pointer">تسجيل الدخول</button>
-          </div>
-          <div className="text-slate-500 text-[10px] sm:text-[11px]">
-            © {new Date().getFullYear()} صندوقي
-          </div>
-        </div>
-      </footer>
-    </div>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 };

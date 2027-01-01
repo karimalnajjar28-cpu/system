@@ -316,8 +316,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
             onClick={() => handleModeSwitch('login')}
             className={`min-h-[38px] py-1.5 rounded-lg transition-all cursor-pointer ${
               authMode === 'login'
-                ? 'bg-amber-500 text-stone-950 font-black shadow-xs'
-                : 'text-slate-400 hover:text-slate-900'
+                ? 'bg-[#2563EB] text-white font-bold shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             تسجيل الدخول
@@ -327,8 +327,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
             onClick={() => handleModeSwitch('register')}
             className={`min-h-[38px] py-1.5 rounded-lg transition-all cursor-pointer ${
               authMode === 'register'
-                ? 'bg-amber-500 text-stone-950 font-black shadow-xs'
-                : 'text-slate-400 hover:text-slate-900'
+                ? 'bg-[#2563EB] text-white font-bold shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             إنشاء حساب جديد
@@ -358,8 +358,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
                 onClick={() => handleRoleSelect('admin')}
                 className={`min-h-[38px] py-1.5 rounded-lg transition-all cursor-pointer border ${
                   role === 'admin'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                    : 'border-transparent text-slate-400 hover:text-slate-900'
+                    ? 'bg-white text-[#2563EB] border-[#BFDBFE] shadow-xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
                 مدير المبنى
@@ -369,8 +369,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
                 onClick={() => handleRoleSelect('resident')}
                 className={`min-h-[38px] py-1.5 rounded-lg transition-all cursor-pointer border ${
                   role === 'resident'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                    : 'border-transparent text-slate-400 hover:text-slate-900'
+                    ? 'bg-white text-[#2563EB] border-[#BFDBFE] shadow-xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
                 ساكن شقة
@@ -380,8 +380,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
                 onClick={() => handleRoleSelect('shop')}
                 className={`min-h-[38px] py-1.5 rounded-lg transition-all cursor-pointer border ${
                   role === 'shop'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                    : 'border-transparent text-slate-400 hover:text-slate-900'
+                    ? 'bg-white text-[#2563EB] border-[#BFDBFE] shadow-xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
                 محل تجاري
@@ -469,10 +469,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full min-h-[48px] py-3 bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold rounded-xl text-sm transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[48px] py-3 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-bold rounded-xl text-sm transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {isLoading ? (
-                  <span className="inline-block w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
                     <Lock className="w-4 h-4" />
@@ -582,10 +582,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToLa
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full min-h-[48px] py-3 bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold rounded-xl text-sm transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-60"
+              className="w-full min-h-[48px] py-3 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-bold rounded-xl text-sm transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-60"
             >
               {isLoading ? (
-                <span className="inline-block w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
                   <UserPlus className="w-4 h-4" />

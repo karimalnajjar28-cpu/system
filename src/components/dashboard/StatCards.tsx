@@ -1,159 +1,150 @@
 import React from 'react';
-import { BuildingFinancialSummary, Building } from '../../types';
+import { BuildingFinancialSummary, Building, Unit, Expense } from '../../types';
 import { formatCurrency } from '../../services/financialService';
-import { 
-  DollarSign, 
-  CheckCircle2, 
-  Clock, 
-  TrendingDown, 
-  Vault, 
-  Home, 
-  Users, 
-  AlertCircle 
+import {
+  Building2,
+  TrendingUp,
+  Wallet,
+  Wrench,
+  ArrowUpLeft,
 } from 'lucide-react';
 
 interface StatCardsProps {
   financials: BuildingFinancialSummary;
   building: Building;
+  allBuildingsCount: number;
+  allUnitsCount: number;
+  units: Unit[];
+  expenses: Expense[];
 }
 
-export const StatCards: React.FC<StatCardsProps> = ({ financials, building }) => {
+export const StatCards: React.FC<StatCardsProps> = ({
+  financials,
+  building,
+  allBuildingsCount,
+  allUnitsCount,
+  units,
+  expenses,
+}) => {
   const currency = building.currency || '₪';
-
-  const cards = [
-    {
-      id: 'required',
-      title: 'إجمالي المطلوب',
-      value: formatCurrency(financials.totalRequired, currency),
-      sub: 'الاشتراكات المستحقة',
-      icon: DollarSign,
-      iconBg: 'bg-slate-100 text-slate-700',
-    },
-    {
-      id: 'paid',
-      title: 'إجمالي المدفوع',
-      value: formatCurrency(financials.totalPaid, currency),
-      sub: `${Math.round((financials.totalPaid / (financials.totalRequired || 1)) * 100)}% نسبة التحصيل`,
-      icon: CheckCircle2,
-      iconBg: 'bg-emerald-50 text-emerald-600',
-      valueColor: 'text-emerald-700',
-    },
-    {
-      id: 'outstanding',
-      title: 'المتبقي (المتأخرات)',
-      value: formatCurrency(financials.totalOutstanding, currency),
-      sub: `${financials.overdueAccountsCount} وحدة متأخرة`,
-      icon: Clock,
-      iconBg: 'bg-rose-50 text-rose-600',
-      valueColor: financials.totalOutstanding > 0 ? 'text-rose-700' : 'text-slate-900',
-    },
-    {
-      id: 'netCash',
-      title: 'صافي رصيد الصندوق',
-      value: formatCurrency(financials.netCash, currency),
-      sub: 'السيولة المتاحة فعلياً',
-      icon: Vault,
-      iconBg: 'bg-amber-50 text-amber-700',
-      valueColor: 'text-slate-900',
-    },
-    {
-      id: 'expenses',
-      title: 'إجمالي المصاريف',
-      value: formatCurrency(financials.totalExpenses, currency),
-      sub: 'كهرباء، نظافة، وصيانة',
-      icon: TrendingDown,
-      iconBg: 'bg-slate-100 text-slate-700',
-    },
-    {
-      id: 'units',
-      title: 'عدد الوحدات',
-      value: `${financials.totalUnits} وحدة`,
-      sub: `${building.apartmentCount} شقة · ${building.shopCount} محل`,
-      icon: Home,
-      iconBg: 'bg-slate-100 text-slate-700',
-    },
-    {
-      id: 'accounts',
-      title: 'الحسابات النشطة',
-      value: `${financials.totalAccounts} حساب`,
-      sub: 'ملاك ومستأجرون',
-      icon: Users,
-      iconBg: 'bg-slate-100 text-slate-700',
-    },
-    {
-      id: 'overdueCount',
-      title: 'وحدات بحاجة لمتابعة',
-      value: `${financials.overdueAccountsCount} وحدة`,
-      sub: 'ديون متراكمة',
-      icon: AlertCircle,
-      iconBg: financials.overdueAccountsCount > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-700',
-    },
-  ];
+  const occupiedCount = units.filter(u => u.status === 'occupied').length;
+  const occupancyPercent = units.length > 0 ? Math.round((occupiedCount / units.length) * 100) : 0;
+  const collectionPercent = financials.totalRequired > 0
+    ? Math.round((financials.totalPaid / financials.totalRequired) * 100)
+    : 0;
+  const maintenanceUnits = units.filter(u => u.status === 'maintenance').length;
+  const maintenanceExpenses = expenses.filter(e => e.category === 'maintenance' || e.category === 'repairs').length;
+  const activeMaintenanceCount = maintenanceUnits + maintenanceExpenses;
 
   return (
-    <>
-      {/* Mobile: 4 clean KPIs + 1 compact summary line */}
-      <div className="md:hidden space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          {cards.slice(0, 4).map(card => {
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.id}
-                className="bg-white rounded-xl p-2.5 border border-slate-200 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <span className="text-[10px] font-semibold text-slate-400 block truncate">
-                    {card.title.replace('إجمالي ', '').replace(' (المتأخرات)', '')}
-                  </span>
-                  <div className={`text-sm font-black tracking-tight tabular-nums mt-0.5 ${card.valueColor || 'text-slate-900'}`}>
-                    {card.value}
-                  </div>
-                </div>
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg}`}>
-                  <Icon className="w-3.5 h-3.5" />
-                </div>
-              </div>
-            );
-          })}
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* KPI 1: إجمالي العمارات والوحدات */}
+      <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5 flex flex-col justify-between transition-all hover:border-[#CBD5E1] hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-[#64748B]">إجمالي العمارات</p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                {allBuildingsCount}
+              </span>
+              <span className="text-xs font-medium text-[#64748B]">
+                عمارة · <span className="tabular-nums font-bold text-[#0F172A]">{allUnitsCount}</span> وحدة
+              </span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+            <Building2 className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-white rounded-xl px-3 py-2 border border-slate-200 flex items-center justify-between text-[10px] text-slate-400 tabular-nums">
-          <span>مصاريف: <b className="text-slate-900">{formatCurrency(financials.totalExpenses, currency)}</b></span>
-          <span>وحدات: <b className="text-slate-900">{financials.totalUnits}</b></span>
-          <span>حسابات: <b className="text-slate-900">{financials.totalAccounts}</b></span>
-          <span>متأخرة: <b className="text-rose-600">{financials.overdueAccountsCount}</b></span>
+        <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-[11px] text-[#64748B]">
+          <span className="truncate">{building.name}</span>
+          <span className="font-bold text-[#0F172A] tabular-nums shrink-0">{units.length} وحدة</span>
         </div>
       </div>
 
-      {/* Desktop: Full 8-card grid */}
-      <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {cards.map(card => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.id}
-              className="bg-white rounded-2xl p-5 border border-slate-200 flex flex-col justify-between"
-            >
-              <div className="flex items-center justify-between gap-1.5 mb-3">
-                <span className="text-xs font-semibold text-slate-400 leading-tight truncate">
-                  {card.title}
-                </span>
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-              <div>
-                <div className={`text-xl font-black tracking-tight tabular-nums ${card.valueColor || 'text-slate-900'}`}>
-                  {card.value}
-                </div>
-                <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                  {card.sub}
-                </div>
-              </div>
+      {/* KPI 2: نسبة الإشغال مع شريط تقدم أخضر زمردي */}
+      <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5 flex flex-col justify-between transition-all hover:border-[#CBD5E1] hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-[#64748B]">نسبة الإشغال</p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                {occupancyPercent}%
+              </span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534]">
+                {occupiedCount} من {units.length}
+              </span>
             </div>
-          );
-        })}
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-[#CCFBF1] text-[#0D9488] flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="mt-4 space-y-1.5">
+          <div className="w-full h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[#0D9488] rounded-full transition-all duration-500"
+              style={{ width: `${occupancyPercent}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[#64748B] tabular-nums">
+            <span>شاغرة: {units.filter(u => u.status === 'vacant').length}</span>
+            <span>صيانة: {maintenanceUnits}</span>
+          </div>
+        </div>
       </div>
-    </>
+
+      {/* KPI 3: التحصيل المالي هذا الشهر / الإجمالي */}
+      <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5 flex flex-col justify-between transition-all hover:border-[#CBD5E1] hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#64748B]">الإيرادات المحصلة</p>
+            <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+              <span className="text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                {formatCurrency(financials.totalPaid, currency)}
+              </span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+            <Wallet className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-[11px] gap-2">
+          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full font-bold bg-[#DCFCE7] text-[#166534] tabular-nums">
+            <ArrowUpLeft className="w-3 h-3" />
+            {collectionPercent}% تحصيل
+          </span>
+          <span className="text-[#64748B] tabular-nums truncate">
+            الصافي: <b className="text-[#0F172A]">{formatCurrency(financials.netCash, currency)}</b>
+          </span>
+        </div>
+      </div>
+
+      {/* KPI 4: طلبات الصيانة النشطة والمتأخرات */}
+      <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5 flex flex-col justify-between transition-all hover:border-[#CBD5E1] hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-[#64748B]">طلبات الصيانة والمتابعات</p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                {activeMaintenanceCount}
+              </span>
+              <span className="text-xs font-medium text-[#64748B]">طلب وسند صيانة</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-[#92400E] flex items-center justify-center shrink-0">
+            <Wrench className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center justify-between text-[11px]">
+          <span className="px-2 py-0.5 rounded-full font-bold bg-[#FEE2E2] text-[#991B1B] tabular-nums">
+            {financials.overdueAccountsCount} متأخر بالدفع
+          </span>
+          <span className="text-[#64748B] tabular-nums">
+            {formatCurrency(financials.totalOutstanding, currency)}
+          </span>
+        </div>
+      </div>
+    </div>
   );
 };

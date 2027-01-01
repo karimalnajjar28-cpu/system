@@ -6,58 +6,33 @@ interface BrandMarkProps {
 }
 
 /**
- * شعار صندوقي ثلاثي الأبعاد: صندوق ذهبي (Isometric) تعلوه عملة.
- * يُعرض داخل بطاقة داكنة مستديرة كأيقونة تطبيق.
+ * شعار صندوقي: أيقونة معمارية هندسية حديثة بالأزرق الملكي والأخضر الزمردي.
  */
 export const BrandMark: React.FC<BrandMarkProps> = ({ size = 36, className = '' }) => (
   <svg
     width={size}
     height={size}
     viewBox="0 0 64 64"
-    className={`shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)] ${className}`}
+    className={`shrink-0 ${className}`}
     aria-hidden="true"
     focusable="false"
   >
     <defs>
-      <linearGradient id="sq-tile" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#312E81" />
-        <stop offset="1" stopColor="#0B1224" />
+      <linearGradient id="sandoqiBlue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#3B82F6" />
+        <stop offset="100%" stopColor="#2563EB" />
       </linearGradient>
-      <linearGradient id="sq-top" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#FDE68A" />
-        <stop offset="1" stopColor="#F59E0B" />
-      </linearGradient>
-      <linearGradient id="sq-left" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#FBBF24" />
-        <stop offset="1" stopColor="#B45309" />
-      </linearGradient>
-      <linearGradient id="sq-right" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#D97706" />
-        <stop offset="1" stopColor="#78350F" />
-      </linearGradient>
-      <radialGradient id="sq-coin" cx="0.35" cy="0.3" r="0.8">
-        <stop offset="0" stopColor="#FFFBEB" />
-        <stop offset="0.5" stopColor="#FCD34D" />
-        <stop offset="1" stopColor="#B45309" />
-      </radialGradient>
     </defs>
+    <rect x="1" y="1" width="62" height="62" rx="16" fill="url(#sandoqiBlue)" />
 
-    <rect x="0" y="0" width="64" height="64" rx="18" fill="url(#sq-tile)" />
-    <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="17.25" fill="none" stroke="rgba(253,230,138,0.45)" strokeWidth="1.5" />
+    {/* عمارة هندسية نظيفة مع لمسة زمردية */}
+    <polygon points="32,14 49,23.5 32,33 15,23.5" fill="#FFFFFF" opacity="0.96" />
+    <polygon points="15,23.5 32,33 32,50 15,40.5" fill="#DBEAFE" />
+    <polygon points="32,33 49,23.5 49,40.5 32,50" fill="#14B8A6" />
 
-    {/* الصندوق: الوجه العلوي والجانبين */}
-    <polygon points="32,13 52,24 32,35 12,24" fill="url(#sq-top)" />
-    <polygon points="12,24 32,35 32,55 12,44" fill="url(#sq-left)" />
-    <polygon points="32,35 52,24 52,44 32,55" fill="url(#sq-right)" />
-
-    {/* خط لامع على الحافة */}
-    <polyline points="12,24 32,13 52,24" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1" strokeLinejoin="round" />
-    {/* شق العملات في واجهة الصندوق */}
-    <line x1="22" y1="41" x2="32" y2="46" stroke="rgba(254,243,199,0.7)" strokeWidth="1.6" strokeLinecap="round" />
-
-    {/* العملة فوق الصندوق */}
-    <ellipse cx="32" cy="27" rx="8.5" ry="4.4" fill="#92400E" />
-    <ellipse cx="32" cy="25.6" rx="8.5" ry="4.4" fill="url(#sq-coin)" stroke="#FEF3C7" strokeWidth="0.6" />
-    <ellipse cx="32" cy="25.6" rx="5.2" ry="2.6" fill="none" stroke="rgba(180,83,9,0.55)" strokeWidth="0.8" />
+    {/* تفاصيل هندسية */}
+    <line x1="21" y1="34" x2="27" y2="37.5" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+    <line x1="21" y1="40" x2="27" y2="43.5" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+    <ellipse cx="32" cy="23.5" rx="6.2" ry="3.1" fill="#0D9488" opacity="0.9" />
   </svg>
 );

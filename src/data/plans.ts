@@ -18,58 +18,55 @@ export interface Plan {
 export const PLANS: Plan[] = [
   {
     id: 'basic',
-    label: 'الباقة الأساسية',
-    title: 'المباني الصغيرة',
-    desc: 'للعمارات الصغيرة حتى 8 وحدات',
+    label: 'الأساسية',
+    title: 'عمارة صغيرة',
+    desc: 'مبنى واحد حتى 8 وحدات (شقق أو محلات)',
     currency: '₪',
     monthly: 30,
     yearly: 20,
     features: [
-      'حتى 8 وحدات (شقق ومحلات)',
-      'كل الميزات مشمولة',
-      'تسجيل الدفعات والمصاريف',
-      'إرسال الإيصالات عبر WhatsApp',
-      'استيراد Excel وسجل التدقيق',
-      'بوابة الساكن الفردية',
+      'مبنى واحد — حتى 8 وحدات',
+      'تسجيل الدفعات والمصاريف والمتأخرات',
+      'إيصالات WhatsApp وتقارير للطباعة',
+      'استيراد ملفات Excel وسجل التدقيق',
+      'بوابة خاصة ومعزولة لكل ساكن',
     ],
-    ctaLabel: 'ابدأ التجربة مجاناً',
+    ctaLabel: 'اختر الباقة الأساسية',
   },
   {
     id: 'pro',
-    label: 'الباقة المتقدمة',
-    title: 'المجمعات والأبراج',
-    desc: 'للأبراج والمجمعات حتى 16 وحدة',
+    label: 'المتقدمة',
+    title: 'مبنى متوسط أو برج',
+    desc: 'مبنى واحد حتى 16 وحدة مع نفس السهولة',
     currency: '₪',
     monthly: 60,
     yearly: 30,
     highlighted: true,
     features: [
-      'حتى 16 وحدة للمبنى',
-      'كل الميزات مشمولة',
-      'استيراد ذكي وفوري من Excel',
-      'تقارير مالية وتفقيط المبالغ بالعربية',
-      'مساعد الصندوق الذكي للإحصاءات',
-      'سجل التدقيق والحركات (Audit Log)',
+      'مبنى واحد — حتى 16 وحدة',
+      'تسجيل الدفعات والمصاريف والمتأخرات',
+      'إيصالات WhatsApp وتقارير للطباعة',
+      'استيراد ملفات Excel وسجل التدقيق',
+      'بوابة خاصة ومعزولة لكل ساكن',
     ],
-    ctaLabel: 'ابدأ الآن مع الباقة المتقدمة',
+    ctaLabel: 'اشترك في الباقة المتقدمة',
   },
   {
     id: 'business',
-    label: 'باقة الشركات',
-    title: 'إدارة الأملاك',
-    desc: 'للشركات وأصحاب المباني المتعددة',
+    label: 'الشركات',
+    title: 'إدارة مبانٍ متعددة',
+    desc: 'للملاك وشركات إدارة الأملاك والمجمعات',
     currency: '₪',
     monthly: 100,
     yearly: 36,
     features: [
-      'حتى 100 وحدة لكل مبنى',
-      'كل الميزات مشمولة',
-      'إدارة مبانٍ ومجمعات متعددة',
-      'حسابات وفصول مالية منفصلة',
+      'مبانٍ متعددة — حتى 100 وحدة لكل مبنى',
       'تخصيص شعار المبنى على الإيصالات',
-      'دعم فني مخصص وأولوية في التحديثات',
+      'حسابات وتقارير منفصلة لكل مبنى',
+      'استيراد ملفات Excel وسجل التدقيق',
+      'بوابة خاصة ومعزولة لكل ساكن',
     ],
-    ctaLabel: 'تواصل معنا للشركات',
+    ctaLabel: 'اشترك في باقة الشركات',
   },
 ];
 
@@ -77,6 +74,16 @@ export const getPlan = (id: string): Plan | undefined => PLANS.find(p => p.id ==
 
 export const priceFor = (plan: Plan, cycle: BillingCycle): number =>
   cycle === 'yearly' ? plan.yearly : plan.monthly;
+
+export const annualTotal = (plan: Plan): number => plan.yearly * 12;
+
+export const annualSavings = (plan: Plan): number => (plan.monthly - plan.yearly) * 12;
+
+export const savingsPercent = (plan: Plan): number =>
+  Math.round(((plan.monthly - plan.yearly) / plan.monthly) * 100);
+
+export const maxSavingsPercent = (): number =>
+  Math.max(...PLANS.map(savingsPercent));
 
 // ---------- الصلاحيات حسب الباقة ----------
 export type PlanId = Plan['id'];

@@ -100,7 +100,7 @@ export default function App() {
 
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans selection:bg-amber-100 selection:text-amber-900" dir="rtl">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans selection:bg-blue-100 selection:text-blue-900" dir="rtl">
       {currentView === 'landing' && (
         <LandingPage
           onStartDemo={() => setCurrentView('login')}

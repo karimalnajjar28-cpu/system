@@ -106,14 +106,14 @@ export const ResidentDashboard: React.FC<ResidentDashboardProps> = ({ session, o
         </p>
 
         {/* Member Card: نظيفة بدون تكرار */}
-        <div className="resident-card relative overflow-hidden rounded-2xl p-3.5 sm:p-6 text-white">
+        <div className="resident-card relative overflow-hidden rounded-2xl p-3.5 sm:p-6 text-slate-900">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
                 {account.type === 'shop' ? <Store className="w-4 h-4 sm:w-5 sm:h-5" /> : <Home className="w-4 h-4 sm:w-5 sm:h-5" />}
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm sm:text-xl font-black tracking-tight text-slate-900 truncate">{account.name}</h2>
+                <h2 className="text-sm sm:text-xl font-extrabold tracking-tight text-slate-900 truncate">{account.name}</h2>
                 <span className="block text-[10px] sm:text-xs text-slate-400 truncate">
                   {account.unitNumber} · الطابق {account.floor === 0 ? 'الأرضي' : account.floor}
                 </span>
