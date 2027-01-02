@@ -1,7 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Payment, Building } from '../../types';
 import { formatCurrency, numberToArabicWords } from '../../services/financialService';
-import { X, Printer, Share2, CheckCircle2 } from 'lucide-react';
+import {
+  buildReceiptWhatsAppLink,
+  downloadReceiptPng,
+  shareReceiptPng,
+} from '../../services/receiptImageService';
+import {
+  X,
+  Printer,
+  MessageCircle,
+  Download,
+  Share2,
+  Loader2,
+  CheckCircle2,
+} from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService';
 
 interface ReceiptModalProps {
@@ -11,65 +24,95 @@ interface ReceiptModalProps {
   onClose: () => void;
 }
 
-export const ReceiptModal: React.FC<ReceiptModalProps> = ({ payment, building, isOpen, onClose }) => {
+export const ReceiptModal: React.FC<ReceiptModalProps> = ({
+  payment,
+  building,
+  isOpen,
+  onClose,
+}) => {
+  const [downloadingPng, setDownloadingPng] = useState(false);
+  const [sharingPng, setSharingPng] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
+  const includeLogo = Boolean(building.logo && subscriptionService.entitlements().receiptLogo);
   const currency = building.currency || '₪';
   const amountWords = numberToArabicWords(
     payment.amount,
     currency === '₪' ? 'شيكل' : currency === '$' ? 'دولار' : currency === 'د.أ' ? 'دينار' : 'ريال'
   );
 
-  const paymentMethodLabel = {
-    cash: 'نقداً',
-    bank_transfer: 'تحويل بنكي',
-    electronic: 'دفع إلكتروني',
-    other: 'أخرى',
-  }[payment.paymentMethod] || 'نقداً';
+  const paymentMethodLabel =
+    {
+      cash: 'نقداً',
+      bank_transfer: 'تحويل بنكي',
+      electronic: 'دفع إلكتروني',
+      other: 'أخرى',
+    }[payment.paymentMethod] || 'نقداً';
+
+  const waLink = buildReceiptWhatsAppLink(payment, building);
+
+  const showTempNotice = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(null), 3200);
+  };
 
   const handlePrint = () => {
     window.print();
   };
 
-  const handleShareWhatsApp = () => {
-    const text = `*إيصال قبض مالي - ${building.name}*
-رقم الإيصال: ${payment.receiptNumber}
-الساكن / المستفيد: ${payment.residentName} (${payment.unitNumber})
-عن شهر: ${payment.month}
-المبلغ المدفوع: ${formatCurrency(payment.amount, currency)}
-طريقة الدفع: ${paymentMethodLabel}
-التاريخ: ${payment.paymentDate}
-ملاحظات: ${payment.notes || 'لا يوجد'}
+  const handleDownloadImage = async () => {
+    setDownloadingPng(true);
+    try {
+      await downloadReceiptPng(payment, building, includeLogo);
+      showTempNotice('تم حفظ صورة الوصل (PNG) بدقة كاملة على جهازك.');
+    } catch {
+      showTempNotice('تعذّر تجهيز صورة الوصل حالياً. جرّب الطباعة أو إعادة المحاولة.');
+    } finally {
+      setDownloadingPng(false);
+    }
+  };
 
-نشكركم على التزامكم بتسديد اشتراك الصندوق في موعده.
-صندوقي - منصة إدارة أموال المباني`;
-
-    const encoded = encodeURIComponent(text);
-    window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank');
+  const handleShareImage = async () => {
+    setSharingPng(true);
+    try {
+      const outcome = await shareReceiptPng(payment, building, includeLogo);
+      if (outcome === 'downloaded') {
+        showTempNotice('تم تحميل صورة الوصل (PNG) — أرفقها مباشرة في محادثة واتساب.');
+      }
+    } catch {
+      showTempNotice('تعذّرت مشاركة الصورة حالياً.');
+    } finally {
+      setSharingPng(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/50 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-[#E2E8F0] w-full max-w-lg max-h-[95vh] flex flex-col overflow-hidden">
         {/* Header Actions */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50 no-print shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] no-print shrink-0">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-800 text-sm">إيصال قبض مالي</span>
-            <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-medium">
+            <span className="font-extrabold text-[#0F172A] text-sm">إيصال قبض مالي</span>
+            <span className="text-[11px] bg-[#DCFCE7] text-[#166534] px-2.5 py-0.5 rounded-full font-bold">
               معتمد ومسدد
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={handlePrint}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center p-2 text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]/60 rounded-lg transition-colors cursor-pointer"
               title="طباعة الإيصال"
             >
               <Printer className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+              aria-label="إغلاق"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center p-2 text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E8F0]/60 rounded-lg transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -77,104 +120,165 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ payment, building, i
         </div>
 
         {/* Printable Receipt Content */}
-        <div className="p-5 sm:p-8 space-y-5 bg-white overflow-y-auto flex-1" id="printable-receipt">
-          {/* Header */}
-          <div className="border-b-2 border-slate-800 pb-4 flex items-start justify-between">
-            <div className="flex items-start gap-3">
-              {building.logo && subscriptionService.entitlements().receiptLogo && (
-                <img src={building.logo} alt="" className="w-12 h-12 object-contain rounded-lg border border-slate-200 bg-white shrink-0" />
+        <div className="p-5 sm:p-7 space-y-5 bg-white overflow-y-auto flex-1" id="printable-receipt">
+          {/* Gradient Header Card */}
+          <div className="rounded-2xl bg-gradient-to-l from-[#2563EB] to-[#0D9488] p-5 text-white flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              {includeLogo && building.logo && (
+                <img
+                  src={building.logo}
+                  alt=""
+                  className="w-12 h-12 object-contain rounded-xl bg-white p-1 shrink-0"
+                />
               )}
-              <div>
-              <h2 className="text-xl font-bold text-slate-900">{building.name}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{building.address}</p>
-              <p className="text-xs text-slate-500">هاتف الإدارة: {building.contactPhone || 'غير محدد'}</p>
+              <div className="min-w-0">
+                <div className="text-[11px] text-white/80 font-semibold">سند قبض مالي معتمد</div>
+                <h2 className="text-lg font-extrabold truncate">{building.name}</h2>
+                {building.address && (
+                  <p className="text-[11px] text-white/80 mt-0.5 truncate">{building.address}</p>
+                )}
               </div>
             </div>
-            <div className="text-left">
-              <span className="text-xs uppercase tracking-wider text-slate-400 font-mono">سند قبض رقم</span>
-              <div className="text-base font-black text-amber-600 font-mono">{payment.receiptNumber}</div>
-              <div className="text-xs text-slate-500 mt-1">{payment.paymentDate}</div>
+            <div className="text-center bg-white/15 border border-white/30 rounded-xl px-3 py-2 shrink-0">
+              <div className="text-[10px] text-white/80 font-semibold">رقم الإيصال</div>
+              <div className="text-sm font-extrabold tabular-nums" dir="ltr">
+                {payment.receiptNumber}
+              </div>
             </div>
           </div>
 
+          <div className="flex items-center justify-between text-xs text-[#64748B]">
+            <span className="tabular-nums">
+              تاريخ الدفع: <bdi dir="ltr">{payment.paymentDate}</bdi>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] font-bold">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              مدفوع ومعتمد
+            </span>
+          </div>
+
           {/* Amount Badge */}
-          <div className="bg-amber-50/80 border border-amber-200/60 rounded-xl p-4 flex items-center justify-between">
+          <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-xs text-amber-800 block mb-0.5 font-medium">المبلغ المستلم</span>
-              <div className="text-2xl font-black text-slate-900 tracking-tight">
+              <span className="text-xs text-[#1D4ED8] block mb-0.5 font-bold">المبلغ المستلم</span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tabular-nums tracking-tight">
                 {formatCurrency(payment.amount, currency)}
               </div>
             </div>
-            <div className="text-left max-w-xs">
-              <span className="text-xs text-slate-500 block mb-0.5">المبلغ كتابةً</span>
-              <span className="text-xs font-semibold text-slate-700 leading-relaxed">{amountWords}</span>
+            <div className="sm:text-left max-w-xs">
+              <span className="text-[11px] text-[#64748B] block mb-0.5">المبلغ كتابةً</span>
+              <span className="text-xs font-bold text-[#334155] leading-relaxed">{amountWords}</span>
             </div>
           </div>
 
           {/* Details Grid */}
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-              <span className="text-xs text-slate-400 block mb-1">المستفيد / الساكن</span>
-              <span className="font-bold text-slate-800">{payment.residentName}</span>
+          <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+            <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+              <span className="text-[11px] text-[#64748B] block mb-1">المستفيد / الساكن</span>
+              <span className="font-bold text-[#0F172A]">{payment.residentName}</span>
             </div>
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-              <span className="text-xs text-slate-400 block mb-1">الوحدة / الشقة</span>
-              <span className="font-bold text-slate-800">{payment.unitNumber}</span>
+            <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+              <span className="text-[11px] text-[#64748B] block mb-1">الوحدة / الشقة</span>
+              <span className="font-bold text-[#0F172A]">{payment.unitNumber}</span>
             </div>
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-              <span className="text-xs text-slate-400 block mb-1">عن شهر / فترة</span>
-              <span className="font-bold text-slate-800">{payment.month}</span>
+            <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+              <span className="text-[11px] text-[#64748B] block mb-1">عن شهر / فترة</span>
+              <span className="font-bold text-[#0F172A]">{payment.month}</span>
             </div>
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-              <span className="text-xs text-slate-400 block mb-1">طريقة الدفع</span>
-              <span className="font-bold text-slate-800">{paymentMethodLabel}</span>
+            <div className="p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+              <span className="text-[11px] text-[#64748B] block mb-1">طريقة الدفع</span>
+              <span className="font-bold text-[#0F172A]">{paymentMethodLabel}</span>
             </div>
           </div>
 
           {payment.notes && (
-            <div className="text-xs bg-slate-50 p-3 rounded-lg border border-slate-100 text-slate-600">
-              <span className="font-semibold text-slate-700 ml-1">ملاحظات:</span>
+            <div className="text-xs bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0] text-[#475569]">
+              <span className="font-bold text-[#0F172A] ml-1">ملاحظات:</span>
               {payment.notes}
             </div>
           )}
 
           {/* Signatures */}
-          <div className="pt-6 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
-            <div className="text-center">
-              <span className="block text-slate-400 mb-6">توقيع المستلم / أمين الصندوق</span>
-              <span className="font-bold text-slate-800 border-b border-dotted border-slate-400 pb-1 px-4">
-                إدارة الصندوق
-              </span>
+          <div className="pt-5 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-[#475569]">
+            <div>
+              <span className="block text-[#64748B] mb-4">توقيع المستلم / أمين الصندوق</span>
+              <span className="font-extrabold text-[#0F172A]">إدارة الصندوق</span>
+              {building.contactPhone && (
+                <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums" dir="ltr">
+                  {building.contactPhone}
+                </div>
+              )}
             </div>
-            <div className="text-center">
-              <span className="block text-slate-400 mb-6">ختم الصندوق المعتمد</span>
-              <div className="w-16 h-16 rounded-full border-2 border-dashed border-amber-500/40 flex items-center justify-center mx-auto text-[10px] text-amber-700 font-bold rotate-[-12deg]">
-                معتمد
-              </div>
+            <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#0D9488]/60 flex flex-col items-center justify-center text-[10px] text-[#0D9488] font-extrabold rotate-[-12deg] shrink-0">
+              <span>معتمد</span>
+              <span>ومسدّد</span>
             </div>
           </div>
 
-          <div className="text-[11px] text-center text-slate-400 pt-2 border-t border-slate-100">
-            تم إصدار هذا الإيصال إلكترونياً عبر منصة "صندوقي" لإدارة أموال المباني
+          <div className="text-[11px] text-center text-[#94A3B8] pt-2 border-t border-[#F1F5F9]">
+            تم إصدار هذا الإيصال إلكترونياً عبر منصة صندوقي لإدارة العمارات وصناديق المباني
           </div>
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 no-print">
-          <button
-            onClick={handleShareWhatsApp}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs"
-          >
-            <Share2 className="w-4 h-4" />
-            إرسال الإيصال عبر WhatsApp
-          </button>
-          <button
-            onClick={handlePrint}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold transition-colors shadow-xs"
-          >
-            <Printer className="w-4 h-4" />
-            طباعة
-          </button>
+        <div className="px-4 sm:px-6 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] space-y-2.5 no-print shrink-0">
+          {notice && (
+            <div className="px-3 py-2 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] text-xs font-bold text-[#166534] flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{notice}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={downloadingPng}
+              onClick={() => void handleDownloadImage()}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            >
+              {downloadingPng ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              <span>تحميل صورة الوصل (PNG)</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={sharingPng}
+              onClick={() => void handleShareImage()}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            >
+              {sharingPng ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Share2 className="w-4 h-4" />
+              )}
+              <span>مشاركة الصورة</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={waLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-[#F0FDFA] text-[#0D9488] border border-[#99F6E4] rounded-xl text-xs font-bold transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>إرسال نص عبر واتساب</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>طباعة</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
