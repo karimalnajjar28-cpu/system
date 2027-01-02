@@ -27,6 +27,7 @@ import heroBuildingImg from '../../assets/images/hero_building_daylight_17987844
 import {
   PLANS,
   PLAN_COMPARISON,
+  PlanId,
   BillingCycle,
   priceFor,
   annualTotal,
@@ -39,6 +40,7 @@ import { trackEvent } from '../../services/analyticsService';
 interface LandingPageProps {
   onStartDemo: () => void;
   onSelectPlan: (planId: string, cycle: BillingCycle) => void;
+  onTryPlan: (planId: PlanId) => void;
   onOpenLogin: () => void;
 }
 
@@ -93,6 +95,7 @@ const TOP_DISCOUNT = maxSavingsPercent();
 export const LandingPage: React.FC<LandingPageProps> = ({
   onStartDemo,
   onSelectPlan,
+  onTryPlan,
   onOpenLogin,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -155,6 +158,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const handlePlanClick = (planId: string) => {
     trackEvent('plan_selected', { planId, cycle: billingCycle });
     onSelectPlan(planId, billingCycle);
+  };
+
+  const handleTryPlanClick = (planId: PlanId) => {
+    trackEvent('plan_trial_click', { planId });
+    onTryPlan(planId);
   };
 
   const handleFaqToggle = (index: number) => {
@@ -774,17 +782,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handlePlanClick(plan.id)}
-                      className={`mt-6 w-full min-h-[46px] rounded-xl text-sm font-bold transition-all cursor-pointer ${
-                        isPro
-                          ? 'btn-3d'
-                          : 'bg-[#EFF6FF] text-[#2563EB] hover:bg-[#2563EB] hover:text-white'
-                      }`}
-                    >
-                      {plan.ctaLabel}
-                    </button>
+                    <div className="mt-6 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => handlePlanClick(plan.id)}
+                        className={`w-full min-h-[46px] rounded-xl text-sm font-bold transition-all cursor-pointer ${
+                          isPro
+                            ? 'btn-3d'
+                            : 'bg-[#EFF6FF] text-[#2563EB] hover:bg-[#2563EB] hover:text-white'
+                        }`}
+                      >
+                        {plan.ctaLabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleTryPlanClick(plan.id)}
+                        className="w-full min-h-[40px] rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] hover:border-[#2563EB] text-[#334155] hover:text-[#2563EB] transition-colors cursor-pointer"
+                      >
+                        {plan.trialLabel}
+                      </button>
+                    </div>
                   </div>
                 );
               })}

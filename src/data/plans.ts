@@ -11,10 +11,11 @@ export interface Plan {
   monthly: number;        // السعر الشهري
   yearly: number;         // السعر الشهري عند الدفع السنوي
   highlighted?: boolean;
-  includesPrefix?: string; // مثال: "كل مزايا الأساسية، بالإضافة إلى:"
+  includesPrefix?: string;
   features: string[];
   excluded?: string[];
   ctaLabel: string;
+  trialLabel: string;
 }
 
 export const PLANS: Plan[] = [
@@ -33,17 +34,18 @@ export const PLANS: Plan[] = [
       'بوابة خاصة ومعزولة لكل ساكن',
     ],
     excluded: [
-      'استيراد ملفات Excel',
-      'سجل التدقيق والحركات المالية',
+      'التذكير التلقائي عبر واتساب للمتأخرين',
+      'استيراد ملفات Excel وسجل التدقيق',
       'مساعد الصندوق الذكي وشعار الإيصالات',
     ],
     ctaLabel: 'اختر الباقة الأساسية',
+    trialLabel: 'جرّب الباقة الأساسية',
   },
   {
     id: 'pro',
     label: 'المتقدمة',
     title: 'مبنى متوسط أو برج',
-    desc: 'تحكم مالي كامل ورفع بيانات Excel لمبنى حتى 16 وحدة',
+    desc: 'تحصيل تلقائي بواتساب ورفع Excel لمبنى حتى 16 وحدة',
     currency: '₪',
     monthly: 60,
     yearly: 30,
@@ -51,15 +53,16 @@ export const PLANS: Plan[] = [
     includesPrefix: 'كل مزايا الأساسية، بالإضافة إلى:',
     features: [
       'حتى 16 وحدة في المبنى الواحد',
+      'التذكير التلقائي عبر واتساب للمتأخرين مع جدولة وقوالب',
       'استيراد ملفات Excel (.xlsx / .csv) وفحص التكرار',
       'سجل التدقيق والحركات المالية الكامل (Audit)',
-      'متابعة تفصيلية للمتأخرات وكشوفات الحساب',
     ],
     excluded: [
       'إدارة مبانٍ متعددة',
       'شعار المبنى المخصّص ومساعد الصندوق الذكي',
     ],
     ctaLabel: 'اشترك في الباقة المتقدمة',
+    trialLabel: 'جرّب الباقة المتقدمة',
   },
   {
     id: 'business',
@@ -77,6 +80,7 @@ export const PLANS: Plan[] = [
       'حسابات وصناديق وتقارير منفصلة لكل مبنى',
     ],
     ctaLabel: 'اشترك في باقة الشركات',
+    trialLabel: 'جرّب باقة الشركات',
   },
 ];
 
@@ -93,6 +97,7 @@ export const PLAN_COMPARISON: ComparisonRow[] = [
   { label: 'الدفعات والمصاريف والمتأخرات', basic: true, pro: true, business: true },
   { label: 'إيصالات WhatsApp والطباعة', basic: true, pro: true, business: true },
   { label: 'بوابة معزولة لكل ساكن', basic: true, pro: true, business: true },
+  { label: 'التذكير التلقائي عبر واتساب للمتأخرين', basic: false, pro: true, business: true },
   { label: 'استيراد ملفات Excel', basic: false, pro: true, business: true },
   { label: 'سجل التدقيق والحركات (Audit)', basic: false, pro: true, business: true },
   { label: 'شعار المبنى على الإيصالات', basic: false, pro: false, business: true },
@@ -118,18 +123,20 @@ export const maxSavingsPercent = (): number =>
 export type PlanId = Plan['id'];
 
 export interface Entitlements {
-  maxUnits: number;          // الحد الأقصى للوحدات (شقق ومحلات) في المبنى
-  multiBuilding: boolean;    // إضافة أكثر من مبنى
-  excelImport: boolean;      // استيراد Excel
-  auditLog: boolean;         // سجل التدقيق والحركات
-  assistant: boolean;        // مساعد الصندوق الذكي
-  receiptLogo: boolean;      // شعار المبنى على الإيصالات
+  maxUnits: number;              // الحد الأقصى للوحدات (شقق ومحلات) في المبنى
+  multiBuilding: boolean;        // إضافة أكثر من مبنى
+  autoWhatsAppReminders: boolean;// التذكير التلقائي عبر واتساب للمتأخرين
+  excelImport: boolean;          // استيراد Excel
+  auditLog: boolean;             // سجل التدقيق والحركات
+  assistant: boolean;            // مساعد الصندوق الذكي
+  receiptLogo: boolean;          // شعار المبنى على الإيصالات
 }
 
 export const ENTITLEMENTS: Record<PlanId, Entitlements> = {
   basic: {
     maxUnits: 8,
     multiBuilding: false,
+    autoWhatsAppReminders: false,
     excelImport: false,
     auditLog: false,
     assistant: false,
@@ -138,6 +145,7 @@ export const ENTITLEMENTS: Record<PlanId, Entitlements> = {
   pro: {
     maxUnits: 16,
     multiBuilding: false,
+    autoWhatsAppReminders: true,
     excelImport: true,
     auditLog: true,
     assistant: false,
@@ -146,6 +154,7 @@ export const ENTITLEMENTS: Record<PlanId, Entitlements> = {
   business: {
     maxUnits: 100,
     multiBuilding: true,
+    autoWhatsAppReminders: true,
     excelImport: true,
     auditLog: true,
     assistant: true,

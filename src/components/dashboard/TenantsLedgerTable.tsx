@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Account, Building, Payment } from '../../types';
 import { calculateAccountBalance, formatCurrency } from '../../services/financialService';
-import { Search, CreditCard, FileText, Eye } from 'lucide-react';
+import { Search, CreditCard, FileText, Eye, MessageCircle } from 'lucide-react';
+import {
+  buildWhatsAppLink,
+  renderReminderMessage,
+  whatsappReminderService,
+} from '../../services/whatsappReminderService';
 
 interface TenantsLedgerTableProps {
   building: Building;
@@ -217,6 +222,38 @@ export const TenantsLedgerTable: React.FC<TenantsLedgerTableProps> = ({
                         >
                           <FileText className="w-3.5 h-3.5" />
                         </button>
+                        {(state === 'overdue' || state === 'pending') && (() => {
+                          const remSettings = whatsappReminderService.getSettings(building.id);
+                          const msg = renderReminderMessage(remSettings.template, {
+                            account,
+                            building,
+                            amount: balance.outstanding,
+                          });
+                          const waLink = buildWhatsAppLink(account.phone, msg);
+                          return (
+                            <a
+                              href={waLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="تذكير واتساب للمتأخر"
+                              onClick={() =>
+                                whatsappReminderService.addLog({
+                                  buildingId: building.id,
+                                  accountId: account.id,
+                                  residentName: account.name,
+                                  unitNumber: account.unitNumber,
+                                  phone: account.phone,
+                                  amount: balance.outstanding,
+                                  message: msg,
+                                  mode: 'manual',
+                                })
+                              }
+                              className="p-1.5 rounded-lg border border-[#99F6E4] bg-[#F0FDFA] text-[#0D9488] hover:bg-[#0D9488] hover:text-white transition-colors"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                            </a>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={onRecordPayment}

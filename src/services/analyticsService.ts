@@ -8,6 +8,7 @@ export type FunnelEventName =
   | 'preview_tab_switch'
   | 'billing_cycle_toggle'
   | 'plan_selected'
+  | 'plan_trial_click'
   | 'faq_toggled'
   | 'checkout_started'
   | 'checkout_cycle_changed'

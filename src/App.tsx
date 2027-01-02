@@ -7,7 +7,8 @@ import { LoginPage } from './components/auth/LoginPage';
 import { AdminDashboard } from './components/dashboard/AdminDashboard';
 import { ResidentDashboard } from './components/residentPortal/ResidentDashboard';
 import { CheckoutPage } from './components/checkout/CheckoutPage';
-import { BillingCycle } from './data/plans';
+import { BillingCycle, PlanId } from './data/plans';
+import { subscriptionService } from './services/subscriptionService';
 
 const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 ساعة
 const SESSION_KEY = 'sandoqi_session_v1';
@@ -99,6 +100,17 @@ export default function App() {
   };
 
 
+  const handleTryPlan = (planId: PlanId) => {
+    subscriptionService.activate(planId, 'yearly', `TRIAL-${planId.toUpperCase()}`);
+    storage.hydrateDemo();
+    handleLoginSuccess({
+      role: 'admin',
+      username: 'admin',
+      name: 'مدير تجريبي',
+      issuedAt: Date.now(),
+    });
+  };
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans selection:bg-blue-100 selection:text-blue-900" dir="rtl">
       {currentView === 'landing' && (
@@ -109,6 +121,7 @@ export default function App() {
             setCurrentView('checkout');
             window.scrollTo({ top: 0 });
           }}
+          onTryPlan={handleTryPlan}
           onOpenLogin={() => setCurrentView('login')}
         />
       )}

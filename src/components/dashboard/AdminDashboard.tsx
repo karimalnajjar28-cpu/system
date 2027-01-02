@@ -16,6 +16,7 @@ import { LocalAssistant } from '../assistant/LocalAssistant';
 import { SettingsManager } from '../settings/SettingsManager';
 import { ExcelImportModal } from '../import/ExcelImportModal';
 import { ReceiptModal } from '../payments/ReceiptModal';
+import { WhatsAppRemindersPanel } from '../reminders/WhatsAppRemindersPanel';
 import {
   LayoutDashboard,
   Building2,
@@ -38,10 +39,11 @@ import {
   Grid,
   Wrench,
   Lock,
+  MessageCircle,
 } from 'lucide-react';
 import { BrandMark } from '../brand/BrandMark';
 import { subscriptionService } from '../../services/subscriptionService';
-import { Entitlements, PLAN_LABEL } from '../../data/plans';
+import { Entitlements, PLAN_LABEL, PlanId } from '../../data/plans';
 
 interface AdminDashboardProps {
   session: UserSession;
@@ -57,6 +59,7 @@ export type AdminTab =
   | 'subscriptions'
   | 'payments'
   | 'overdue'
+  | 'reminders'
   | 'expenses'
   | 'reports'
   | 'audit'
@@ -116,9 +119,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
   const [, setRefreshKey] = useState(0);
   const [selectedStatementAccountId, setSelectedStatementAccountId] = useState<string | undefined>(undefined);
+  const [overdueSubTab, setOverdueSubTab] = useState<'reminders' | 'list'>('reminders');
 
   const triggerRefresh = () => {
     setRefreshKey(prev => prev + 1);
+  };
+
+  const handleSwitchPlan = (nextPlan: PlanId) => {
+    subscriptionService.activate(nextPlan, 'yearly', `TRIAL-${nextPlan.toUpperCase()}`);
+    setLockedTab(null);
+    triggerRefresh();
   };
 
   const buildings = storage.getBuildings();
@@ -191,6 +201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'payments', label: 'التحصيل المالي', icon: CreditCard },
     { id: 'expenses', label: 'الصيانة والمصاريف', icon: Wrench },
     { id: 'overdue', label: 'المتأخرات والديون', icon: Clock },
+    { id: 'reminders', label: 'التذكير بواتساب', icon: MessageCircle },
     { id: 'reports', label: 'التقارير والكشوفات', icon: FileText },
     { id: 'audit', label: 'الحركات المالية', icon: History },
     { id: 'import', label: 'استيراد Excel', icon: FileSpreadsheet },
@@ -285,12 +296,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           {/* Navigation Links */}
-          <nav className="px-3 pb-3 space-y-1 overflow-y-auto flex-1 no-scrollbar">
+          <nav className="px-3 pb-2 space-y-0.5 overflow-y-auto flex-1 no-scrollbar">
             {navItems.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               const req = TAB_REQUIRES[item.id];
-              const isLocked = Boolean(req && !ent[req]);
+              const isLocked = Boolean(
+                (req && !ent[req]) || (item.id === 'reminders' && !ent.autoWhatsAppReminders)
+              );
 
               return (
                 <button
@@ -305,7 +318,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
                     }
                   }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-right cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-bold transition-all text-right cursor-pointer ${
                     isActive
                       ? 'bg-[#2563EB] text-white shadow-[0_6px_14px_-6px_rgba(37,99,235,0.55)]'
                       : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
@@ -330,9 +343,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             })}
           </nav>
 
-          {/* Footer User Info */}
-          <div className="p-4 border-t border-[#F1F5F9] bg-[#F8FAFC] space-y-2">
-            <div className="flex items-center justify-between text-xs">
+          {/* Footer Plan Switcher & User Info */}
+          <div className="p-3.5 border-t border-[#F1F5F9] bg-[#F8FAFC] space-y-2.5">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-bold text-[#64748B]">
+                <span>تجربة الباقة</span>
+                <span className="text-[#2563EB]">{PLAN_LABEL[planId]}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-[#E2E8F0]">
+                {(['basic', 'pro', 'business'] as const).map(tier => {
+                  const active = planId === tier;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      onClick={() => handleSwitchPlan(tier)}
+                      className={`py-1.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#2563EB] text-white shadow-xs'
+                          : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+                      }`}
+                    >
+                      {PLAN_LABEL[tier]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E2E8F0]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-[#EFF6FF] text-[#2563EB] font-extrabold text-[11px] flex items-center justify-center shrink-0">
                   {adminInitials}
@@ -352,7 +391,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
             <button
               onClick={onBackToLanding}
-              className="w-full text-center text-[11px] text-[#64748B] hover:text-[#2563EB] transition-colors pt-1 block cursor-pointer font-semibold"
+              className="w-full text-center text-[11px] text-[#64748B] hover:text-[#2563EB] transition-colors pt-0.5 block cursor-pointer font-semibold"
             >
               ← العودة للموقع التعريفي
             </button>
@@ -466,18 +505,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Scrollable Workspace Content */}
         <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 pb-20 md:pb-8">
           {lockedTab && (
-            <div className="max-w-xl mx-auto mt-8 bg-white border border-[#BFDBFE] rounded-2xl p-6 text-center space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div className="max-w-xl mx-auto mt-8 bg-white border border-[#BFDBFE] rounded-2xl p-6 text-center space-y-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
               <div className="text-lg font-extrabold text-[#0F172A]">هذه الميزة غير متاحة في باقتك الحالية</div>
               <p className="text-sm text-[#475569] leading-relaxed">
                 باقتك الحالية: <span className="font-bold text-[#0F172A]">{PLAN_LABEL[planId]}</span>.
                 ترقَّ إلى <span className="font-bold text-[#0F172A]">{LOCKED_PLAN_NAME[lockedTab] || 'باقة أعلى'}</span> لتفعيل: <span className="font-bold text-[#2563EB]">{LOCKED_LABEL[lockedTab]}</span>.
               </p>
-              <button
-                onClick={onBackToLanding}
-                className="min-h-[44px] px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold rounded-xl text-sm cursor-pointer"
-              >
-                عرض الباقات والترقية
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchPlan(lockedTab === 'assistant' ? 'business' : 'pro')}
+                  className="min-h-[44px] px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold rounded-xl text-sm cursor-pointer"
+                >
+                  جرّب {lockedTab === 'assistant' ? 'باقة الشركات' : 'الباقة المتقدمة'} الآن
+                </button>
+                <button
+                  type="button"
+                  onClick={onBackToLanding}
+                  className="min-h-[44px] px-5 py-2.5 bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] font-bold rounded-xl text-sm cursor-pointer"
+                >
+                  عرض الباقات والترقية
+                </button>
+              </div>
             </div>
           )}
 
@@ -619,24 +671,68 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Tab 6: Overdue Balances */}
           {renderTab === 'overdue' && (
             <div className="space-y-4">
-              <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-                <div className="flex items-center gap-2 mb-1">
-                  <Clock className="w-5 h-5 text-[#DC2626]" />
-                  <h2 className="text-lg font-bold text-[#0F172A]">المتأخرات والديون المستحقة</h2>
+              <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Clock className="w-5 h-5 text-[#DC2626]" />
+                    <h2 className="text-lg font-bold text-[#0F172A]">المتأخرات والديون المستحقة</h2>
+                  </div>
+                  <p className="text-xs text-[#64748B]">
+                    متابعة الحسابات التي لم تسدد كامل الاشتراكات في <span className="font-semibold text-[#0F172A]">{currentBuilding.name}</span>.
+                  </p>
                 </div>
-                <p className="text-xs text-[#64748B]">
-                  متابعة الحسابات التي لم تسدد كامل الاشتراكات في <span className="font-semibold text-[#0F172A]">{currentBuilding.name}</span>.
-                </p>
+                <div className="inline-flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-xl border border-[#E2E8F0] self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setOverdueSubTab('reminders')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      overdueSubTab === 'reminders' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-[#64748B]'
+                    }`}
+                  >
+                    التذكير التلقائي عبر واتساب
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOverdueSubTab('list')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      overdueSubTab === 'list' ? 'bg-white text-[#2563EB] shadow-xs' : 'text-[#64748B]'
+                    }`}
+                  >
+                    كشف المتأخرين
+                  </button>
+                </div>
               </div>
-              <ResidentsManager
-                building={currentBuilding}
-                onRefresh={triggerRefresh}
-                onSelectAccountStatements={(accId) => {
-                  setSelectedStatementAccountId(accId);
-                  setActiveTab('reports');
-                }}
-              />
+
+              {overdueSubTab === 'reminders' ? (
+                <WhatsAppRemindersPanel
+                  building={currentBuilding}
+                  accounts={accounts}
+                  payments={payments}
+                  enabledForPlan={ent.autoWhatsAppReminders}
+                  onSwitchToPlan={handleSwitchPlan}
+                />
+              ) : (
+                <ResidentsManager
+                  building={currentBuilding}
+                  onRefresh={triggerRefresh}
+                  onSelectAccountStatements={(accId) => {
+                    setSelectedStatementAccountId(accId);
+                    setActiveTab('reports');
+                  }}
+                />
+              )}
             </div>
+          )}
+
+          {/* Tab 6.5: Dedicated Automated WhatsApp Reminders */}
+          {renderTab === 'reminders' && (
+            <WhatsAppRemindersPanel
+              building={currentBuilding}
+              accounts={accounts}
+              payments={payments}
+              enabledForPlan={ent.autoWhatsAppReminders}
+              onSwitchToPlan={handleSwitchPlan}
+            />
           )}
 
           {/* Tab 7: Expenses */}
@@ -709,12 +805,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             onClick={() => setIsMoreMenuOpen(true)}
             className={`relative flex flex-col items-center justify-center text-[10px] font-bold transition-colors cursor-pointer ${
-              ['buildings', 'residents', 'overdue', 'reports', 'audit', 'assistant', 'settings'].includes(activeTab)
+              ['buildings', 'residents', 'overdue', 'reminders', 'reports', 'audit', 'assistant', 'settings'].includes(activeTab)
                 ? 'text-[#2563EB]'
                 : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            {['buildings', 'residents', 'overdue', 'reports', 'audit', 'assistant', 'settings'].includes(activeTab) && (
+            {['buildings', 'residents', 'overdue', 'reminders', 'reports', 'audit', 'assistant', 'settings'].includes(activeTab) && (
               <span className="absolute top-0 inset-x-4 h-0.5 bg-[#2563EB] rounded-b" />
             )}
             <Grid className="w-[19px] h-[19px] mb-0.5" />
@@ -745,11 +841,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
 
+            <div className="space-y-1.5 bg-[#F8FAFC] p-2.5 rounded-xl border border-[#E2E8F0]">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#64748B]">
+                <span>تجربة الباقة</span>
+                <span className="text-[#2563EB]">{PLAN_LABEL[planId]}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-[#E2E8F0]">
+                {(['basic', 'pro', 'business'] as const).map(tier => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => handleSwitchPlan(tier)}
+                    className={`py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      planId === tier ? 'bg-[#2563EB] text-white' : 'text-[#64748B]'
+                    }`}
+                  >
+                    {PLAN_LABEL[tier]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
               {[
                 { label: 'العمارات والمباني', icon: Building2, iconColor: 'text-[#2563EB]', onClick: () => setActiveTab('buildings') },
                 { label: 'المستأجرون والعقود', icon: Users, iconColor: 'text-[#475569]', onClick: () => setActiveTab('residents') },
                 { label: 'المتأخرات والديون', icon: Clock, iconColor: 'text-[#DC2626]', onClick: () => setActiveTab('overdue') },
+                { label: 'التذكير بواتساب', icon: MessageCircle, iconColor: 'text-[#0D9488]', onClick: () => setActiveTab('reminders') },
                 { label: 'التقارير والكشوفات', icon: FileText, iconColor: 'text-[#475569]', onClick: () => setActiveTab('reports') },
                 { label: 'استيراد Excel', icon: FileSpreadsheet, iconColor: 'text-[#0D9488]', onClick: () => openExcel() },
                 { label: 'الحركات المالية', icon: History, iconColor: 'text-[#475569]', onClick: () => setActiveTab('audit') },
