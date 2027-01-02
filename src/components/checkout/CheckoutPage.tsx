@@ -472,14 +472,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </div>
           </div>
 
-          <ul className="space-y-2 text-xs text-[#334155] border-t border-[#F1F5F9] pt-4">
-            {plan.features.map(f => (
-              <li key={f} className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
-                <span>{f}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-2 text-xs border-t border-[#F1F5F9] pt-4">
+            {plan.includesPrefix && (
+              <p className="font-bold text-[#0F172A]">{plan.includesPrefix}</p>
+            )}
+            <ul className="space-y-2 text-[#334155]">
+              {plan.features.map(f => (
+                <li key={f} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
 
           <div className="pt-4 border-t border-[#F1F5F9] space-y-2 text-xs">
             <div className="flex justify-between items-center text-[#64748B]">

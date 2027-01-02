@@ -1,4 +1,4 @@
-// خطط الأسعار: عدّل الأرقام هنا فقط وستنعكس على صفحة الأسعار وصفحة الدفع.
+// خطط الأسعار والصلاحيات: عدّل الأرقام والميزات هنا فقط وستنعكس على صفحة الأسعار وصفحة الدفع ولوحة التحكم.
 // الأسعار بالشيكل. monthly = السعر الشهري، yearly = السعر الشهري عند الدفع السنوي.
 export type BillingCycle = 'monthly' | 'yearly';
 
@@ -11,7 +11,9 @@ export interface Plan {
   monthly: number;        // السعر الشهري
   yearly: number;         // السعر الشهري عند الدفع السنوي
   highlighted?: boolean;
+  includesPrefix?: string; // مثال: "كل مزايا الأساسية، بالإضافة إلى:"
   features: string[];
+  excluded?: string[];
   ctaLabel: string;
 }
 
@@ -20,16 +22,20 @@ export const PLANS: Plan[] = [
     id: 'basic',
     label: 'الأساسية',
     title: 'عمارة صغيرة',
-    desc: 'مبنى واحد حتى 8 وحدات (شقق أو محلات)',
+    desc: 'إدارة يومية بسيطة لمبنى واحد حتى 8 وحدات',
     currency: '₪',
     monthly: 30,
     yearly: 20,
     features: [
-      'مبنى واحد — حتى 8 وحدات',
+      'مبنى واحد — حتى 8 وحدات (شقق أو محلات)',
       'تسجيل الدفعات والمصاريف والمتأخرات',
       'إيصالات WhatsApp وتقارير للطباعة',
-      'استيراد ملفات Excel وسجل التدقيق',
       'بوابة خاصة ومعزولة لكل ساكن',
+    ],
+    excluded: [
+      'استيراد ملفات Excel',
+      'سجل التدقيق والحركات المالية',
+      'مساعد الصندوق الذكي وشعار الإيصالات',
     ],
     ctaLabel: 'اختر الباقة الأساسية',
   },
@@ -37,17 +43,21 @@ export const PLANS: Plan[] = [
     id: 'pro',
     label: 'المتقدمة',
     title: 'مبنى متوسط أو برج',
-    desc: 'مبنى واحد حتى 16 وحدة مع نفس السهولة',
+    desc: 'تحكم مالي كامل ورفع بيانات Excel لمبنى حتى 16 وحدة',
     currency: '₪',
     monthly: 60,
     yearly: 30,
     highlighted: true,
+    includesPrefix: 'كل مزايا الأساسية، بالإضافة إلى:',
     features: [
-      'مبنى واحد — حتى 16 وحدة',
-      'تسجيل الدفعات والمصاريف والمتأخرات',
-      'إيصالات WhatsApp وتقارير للطباعة',
-      'استيراد ملفات Excel وسجل التدقيق',
-      'بوابة خاصة ومعزولة لكل ساكن',
+      'حتى 16 وحدة في المبنى الواحد',
+      'استيراد ملفات Excel (.xlsx / .csv) وفحص التكرار',
+      'سجل التدقيق والحركات المالية الكامل (Audit)',
+      'متابعة تفصيلية للمتأخرات وكشوفات الحساب',
+    ],
+    excluded: [
+      'إدارة مبانٍ متعددة',
+      'شعار المبنى المخصّص ومساعد الصندوق الذكي',
     ],
     ctaLabel: 'اشترك في الباقة المتقدمة',
   },
@@ -55,19 +65,38 @@ export const PLANS: Plan[] = [
     id: 'business',
     label: 'الشركات',
     title: 'إدارة مبانٍ متعددة',
-    desc: 'للملاك وشركات إدارة الأملاك والمجمعات',
+    desc: 'للملاك وشركات إدارة الأملاك والمجمعات السكنية',
     currency: '₪',
     monthly: 100,
     yearly: 36,
+    includesPrefix: 'كل مزايا المتقدمة، بالإضافة إلى:',
     features: [
       'مبانٍ متعددة — حتى 100 وحدة لكل مبنى',
-      'تخصيص شعار المبنى على الإيصالات',
-      'حسابات وتقارير منفصلة لكل مبنى',
-      'استيراد ملفات Excel وسجل التدقيق',
-      'بوابة خاصة ومعزولة لكل ساكن',
+      'تخصيص شعار المبنى على الإيصالات والتقارير',
+      'مساعد الصندوق الذكي للإجابة والتحليل الفوري',
+      'حسابات وصناديق وتقارير منفصلة لكل مبنى',
     ],
     ctaLabel: 'اشترك في باقة الشركات',
   },
+];
+
+export interface ComparisonRow {
+  label: string;
+  basic: string | boolean;
+  pro: string | boolean;
+  business: string | boolean;
+}
+
+export const PLAN_COMPARISON: ComparisonRow[] = [
+  { label: 'عدد المباني', basic: 'مبنى واحد', pro: 'مبنى واحد', business: 'غير محدود' },
+  { label: 'الحد الأقصى للوحدات', basic: '8 وحدات', pro: '16 وحدة', business: '100 / مبنى' },
+  { label: 'الدفعات والمصاريف والمتأخرات', basic: true, pro: true, business: true },
+  { label: 'إيصالات WhatsApp والطباعة', basic: true, pro: true, business: true },
+  { label: 'بوابة معزولة لكل ساكن', basic: true, pro: true, business: true },
+  { label: 'استيراد ملفات Excel', basic: false, pro: true, business: true },
+  { label: 'سجل التدقيق والحركات (Audit)', basic: false, pro: true, business: true },
+  { label: 'شعار المبنى على الإيصالات', basic: false, pro: false, business: true },
+  { label: 'مساعد الصندوق الذكي', basic: false, pro: false, business: true },
 ];
 
 export const getPlan = (id: string): Plan | undefined => PLANS.find(p => p.id === id);
@@ -85,7 +114,7 @@ export const savingsPercent = (plan: Plan): number =>
 export const maxSavingsPercent = (): number =>
   Math.max(...PLANS.map(savingsPercent));
 
-// ---------- الصلاحيات حسب الباقة ----------
+// ---------- الصلاحيات حسب الباقة (مرتبطة فعلياً بلوحة التحكم) ----------
 export type PlanId = Plan['id'];
 
 export interface Entitlements {
@@ -97,14 +126,13 @@ export interface Entitlements {
   receiptLogo: boolean;      // شعار المبنى على الإيصالات
 }
 
-// كل الميزات متاحة في كل الباقات. الفرق: عدد الوحدات، وأكثر من مبنى، والشعار.
 export const ENTITLEMENTS: Record<PlanId, Entitlements> = {
   basic: {
     maxUnits: 8,
     multiBuilding: false,
-    excelImport: true,
-    auditLog: true,
-    assistant: true,
+    excelImport: false,
+    auditLog: false,
+    assistant: false,
     receiptLogo: false,
   },
   pro: {
@@ -112,7 +140,7 @@ export const ENTITLEMENTS: Record<PlanId, Entitlements> = {
     multiBuilding: false,
     excelImport: true,
     auditLog: true,
-    assistant: true,
+    assistant: false,
     receiptLogo: false,
   },
   business: {

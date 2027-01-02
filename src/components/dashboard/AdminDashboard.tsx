@@ -37,6 +37,7 @@ import {
   Bell,
   Grid,
   Wrench,
+  Lock,
 } from 'lucide-react';
 import { BrandMark } from '../brand/BrandMark';
 import { subscriptionService } from '../../services/subscriptionService';
@@ -85,6 +86,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     audit: 'سجل التدقيق والحركات',
     import: 'استيراد Excel',
     assistant: 'مساعد الصندوق الذكي',
+  };
+  const LOCKED_PLAN_NAME: Partial<Record<AdminTab, string>> = {
+    audit: 'الباقة المتقدمة أو باقة الشركات',
+    import: 'الباقة المتقدمة أو باقة الشركات',
+    assistant: 'باقة الشركات',
   };
   const setActiveTab = (tab: AdminTab) => {
     const req = TAB_REQUIRES[tab];
@@ -283,6 +289,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {navItems.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              const req = TAB_REQUIRES[item.id];
+              const isLocked = Boolean(req && !ent[req]);
 
               return (
                 <button
@@ -305,6 +313,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 >
                   <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#64748B]'}`} />
                   <span className="flex-1 truncate">{item.label}</span>
+                  {isLocked && (
+                    <Lock className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white/80' : 'text-[#94A3B8]'}`} />
+                  )}
                   {item.id === 'overdue' && financials.overdueAccountsCount > 0 && (
                     <span
                       className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
@@ -459,7 +470,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="text-lg font-extrabold text-[#0F172A]">هذه الميزة غير متاحة في باقتك الحالية</div>
               <p className="text-sm text-[#475569] leading-relaxed">
                 باقتك الحالية: <span className="font-bold text-[#0F172A]">{PLAN_LABEL[planId]}</span>.
-                ترقَّ إلى الباقة المتقدمة أو باقة الشركات لتفعيل: <span className="font-bold text-[#2563EB]">{LOCKED_LABEL[lockedTab]}</span>.
+                ترقَّ إلى <span className="font-bold text-[#0F172A]">{LOCKED_PLAN_NAME[lockedTab] || 'باقة أعلى'}</span> لتفعيل: <span className="font-bold text-[#2563EB]">{LOCKED_LABEL[lockedTab]}</span>.
               </p>
               <button
                 onClick={onBackToLanding}

@@ -18,6 +18,7 @@ import {
   Lock,
   Menu,
   MessageCircle,
+  Minus,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import { BrandMark } from '../brand/BrandMark';
 import heroBuildingImg from '../../assets/images/hero_building_daylight_1798784470111.jpg';
 import {
   PLANS,
+  PLAN_COMPARISON,
   BillingCycle,
   priceFor,
   annualTotal,
@@ -665,9 +667,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A]">
-                  خطط أسعار واضحة حسب عدد الوحدات
+                  خطط أسعار واضحة حسب حجم عمارتك
                 </h2>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-1">جميع الميزات متاحة في كل الباقات.</p>
+                <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+                  ابدأ بما تحتاجه اليوم، وترقَّ في أي وقت لفتح المزيد من الوحدات والمزايا المتقدمة.
+                </p>
               </div>
 
               <div className="inline-flex items-center self-start sm:self-auto bg-white border border-[#E2E8F0] p-1 rounded-xl text-xs font-bold shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -745,14 +749,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         )}
                       </p>
 
-                      <ul className="mt-5 pt-4 border-t border-[#E2E8F0] space-y-2.5 text-xs text-[#334155]">
-                        {plan.features.map(f => (
-                          <li key={f} className="flex items-start gap-2">
-                            <Check className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
-                            <span>{f}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-5 pt-4 border-t border-[#E2E8F0] space-y-2.5 text-xs">
+                        {plan.includesPrefix && (
+                          <p className="font-bold text-[#0F172A]">{plan.includesPrefix}</p>
+                        )}
+                        <ul className="space-y-2.5 text-[#334155]">
+                          {plan.features.map(f => (
+                            <li key={f} className="flex items-start gap-2">
+                              <Check className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
+                              <span>{f}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {plan.excluded && plan.excluded.length > 0 && (
+                          <ul className="pt-2 space-y-2 text-[#94A3B8]">
+                            {plan.excluded.map(item => (
+                              <li key={item} className="flex items-start gap-2">
+                                <Minus className="w-4 h-4 text-[#CBD5E1] shrink-0 mt-0.5" />
+                                <span className="line-through decoration-[#CBD5E1]">{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     </div>
 
                     <button
@@ -769,6 +788,53 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Compact Plan Comparison Matrix */}
+            <div className="mt-8 bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#E2E8F0]">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                  مقارنة سريعة بين الباقات
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-[#F8FAFC] text-[#475569] border-b border-[#E2E8F0]">
+                    <tr>
+                      <th className="py-3 px-4 font-bold whitespace-nowrap">الميزة</th>
+                      <th className="py-3 px-4 font-bold text-center whitespace-nowrap">الأساسية</th>
+                      <th className="py-3 px-4 font-bold text-center whitespace-nowrap text-[#2563EB] bg-[#EFF6FF]/60">المتقدمة</th>
+                      <th className="py-3 px-4 font-bold text-center whitespace-nowrap">الشركات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {PLAN_COMPARISON.map(row => (
+                      <tr key={row.label} className="hover:bg-[#F8FAFC] transition-colors">
+                        <td className="py-3 px-4 font-semibold text-[#0F172A] whitespace-nowrap">{row.label}</td>
+                        {(['basic', 'pro', 'business'] as const).map(tier => {
+                          const val = row[tier];
+                          return (
+                            <td
+                              key={tier}
+                              className={`py-3 px-4 text-center whitespace-nowrap tabular-nums ${
+                                tier === 'pro' ? 'bg-[#EFF6FF]/35 font-bold text-[#0F172A]' : 'text-[#475569]'
+                              }`}
+                            >
+                              {val === true ? (
+                                <Check className="w-4 h-4 text-[#0D9488] mx-auto" aria-label="متاح" />
+                              ) : val === false ? (
+                                <Minus className="w-4 h-4 text-[#CBD5E1] mx-auto" aria-label="غير متاح" />
+                              ) : (
+                                <span className="font-bold text-[#0F172A]">{val}</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
