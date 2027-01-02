@@ -30,6 +30,7 @@ interface LocalAssistantProps {
 type ExtendedMessage = AssistantMessage & {
   source?: 'zai' | 'local' | 'error';
   modelLabel?: string;
+  retryQuery?: string;
 };
 
 export const LocalAssistant: React.FC<LocalAssistantProps> = ({
@@ -180,6 +181,7 @@ export const LocalAssistant: React.FC<LocalAssistantProps> = ({
         stats: localFallback.stats,
         source: 'error',
         modelLabel: 'احتياطي محلي',
+        retryQuery: q,
       };
       setMessages(prev => [...prev, botMsg]);
     } finally {
@@ -326,6 +328,17 @@ export const LocalAssistant: React.FC<LocalAssistantProps> = ({
                 <span className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] font-semibold">
                   {msg.modelLabel}
                 </span>
+              )}
+              {msg.source === 'error' && msg.retryQuery && status.configured && (
+                <button
+                  type="button"
+                  disabled={isSending}
+                  onClick={() => void handleSend(msg.retryQuery!)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] border border-[#BFDBFE] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className="w-2.5 h-2.5" />
+                  <span>إعادة المحاولة عبر Z.ai</span>
+                </button>
               )}
             </div>
           </div>

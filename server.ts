@@ -54,6 +54,12 @@ function checkRateLimit(clientKey: string): boolean {
 
 const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_OPENROUTER_MODEL = 'z-ai/glm-5.3:free';
+const OPENROUTER_FREE_FALLBACKS = [
+  '~z-ai/glm-latest:free',
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'openrouter/free',
+];
 
 function normalizeModelName(rawModel: string, isOpenRouter: boolean): string {
   const trimmed = rawModel.trim();
@@ -181,76 +187,182 @@ async function createApp() {
     ];
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25_000);
+    const timeout = setTimeout(() => controller.abort(), 50_000);
 
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey}`,
       };
-      if (config.provider.includes('OpenRouter')) {
+      const isOpenRouter = config.provider.includes('OpenRouter');
+      if (isOpenRouter) {
         headers['X-Title'] = 'Sandoqi';
         if (process.env.APP_URL) {
           headers['HTTP-Referer'] = process.env.APP_URL;
         }
       }
 
-      const upstream = await fetch(config.endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: config.model,
+      const candidateModels = isOpenRouter
+        ? [config.model, ...OPENROUTER_FREE_FALLBACKS.filter(m => m !== config.model)]
+        : [config.model];
+
+      const sendUpstream = (modelId: string, includeReasoningCap: boolean) => {
+        const bodyPayload: Record<string, unknown> = {
+          model: modelId,
           messages: upstreamMessages,
           temperature: 0.35,
-          max_tokens: 900,
-        }),
-        signal: controller.signal,
-      });
-
-      if (!upstream.ok) {
-        console.warn(`[assistant] upstream HTTP ${upstream.status} (${config.provider} / ${config.model})`);
-        if (upstream.status === 401 || upstream.status === 403) {
-          res.status(401).json({
-            error: 'تعذّر التحقق من المفتاح لدى المزوّد. تأكد من صلاحية ZAI_API_KEY في الإعدادات.',
-          });
-          return;
+          max_tokens: 4000,
+        };
+        if (isOpenRouter && includeReasoningCap && modelId.includes('glm')) {
+          bodyPayload.reasoning = { max_tokens: 800 };
         }
-        if (upstream.status === 429) {
-          res.status(429).json({
-            error: 'وصل الحساب المجاني للحد المؤقت للطلبات. جرّب بعد قليل.',
-          });
-          return;
-        }
-        if (upstream.status === 400 || upstream.status === 404) {
-          res.status(502).json({
-            error: `النموذج أو الرابط غير متاح (${config.model}). تأكد من تطابق ZAI_MODEL مع المزوّد.`,
-          });
-          return;
-        }
-        res.status(502).json({
-          error: 'تعذّر الحصول على رد من خدمة Z.ai حالياً. يمكنك استخدام التحليل المحلي مؤقتاً.',
+        return fetch(config.endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(bodyPayload),
+          signal: controller.signal,
         });
-        return;
-      }
-
-      const data = (await upstream.json()) as {
-        choices?: Array<{ message?: { content?: unknown } }>;
-        model?: unknown;
       };
-      const rawContent = data?.choices?.[0]?.message?.content;
-      const reply = typeof rawContent === 'string' ? rawContent.trim() : '';
 
-      if (!reply) {
-        res.status(502).json({
-          error: 'لم يرجع النموذج نصاً مفيداً. جرّب إعادة صياغة سؤالك.',
-        });
+      const isDailyQuotaError = (errText: string) => {
+        const lower = errText.toLowerCase();
+        return (
+          lower.includes('free-models-per-day') ||
+          lower.includes('per day') ||
+          lower.includes('daily')
+        );
+      };
+
+      let lastStatus = 502;
+      let lastErrorText = '';
+      let lastEmptyReason = 'unknown';
+      let lastReasoningLen = 0;
+
+      for (let i = 0; i < candidateModels.length; i++) {
+        const modelId = candidateModels[i];
+        let upstream = await sendUpstream(modelId, isOpenRouter);
+
+        // If a reasoning-locked model rejects the optional reasoning cap with 400, retry cleanly without it.
+        if (upstream.status === 400 && isOpenRouter && modelId.includes('glm')) {
+          upstream = await sendUpstream(modelId, false);
+        }
+
+        if (!upstream.ok) {
+          const errText = await upstream.text().catch(() => '');
+          lastStatus = upstream.status;
+          lastErrorText = errText;
+
+          if (upstream.status === 401 || upstream.status === 403) {
+            console.warn(`[assistant] auth HTTP ${upstream.status} (${config.provider})`);
+            res.status(401).json({
+              error: 'تعذّر التحقق من المفتاح لدى المزوّد. تأكد من صلاحية ZAI_API_KEY في الإعدادات.',
+            });
+            return;
+          }
+
+          if (upstream.status === 429 && isDailyQuotaError(errText)) {
+            res.status(429).json({
+              error: 'تم استهلاك الحد اليومي المجاني لمفتاح OpenRouter. أضف رصيداً أو جرّب بعد تجدّد الحصة اليومية.',
+              retryable: false,
+            });
+            return;
+          }
+
+          const canFallback =
+            i < candidateModels.length - 1 &&
+            (upstream.status === 429 ||
+              upstream.status === 404 ||
+              upstream.status === 502 ||
+              upstream.status === 503 ||
+              upstream.status === 504);
+          if (canFallback) {
+            console.info(`[assistant] ${modelId} unavailable (${upstream.status}), switching to ${candidateModels[i + 1]}`);
+            continue;
+          }
+          break;
+        }
+
+        const data = (await upstream.json()) as {
+          choices?: Array<{
+            finish_reason?: unknown;
+            message?: {
+              content?: unknown;
+              reasoning?: unknown;
+              reasoning_content?: unknown;
+            };
+          }>;
+          model?: unknown;
+        };
+
+        const choice = data?.choices?.[0];
+        const msg = choice?.message;
+        const rawContent = msg?.content;
+
+        let extracted = '';
+        if (typeof rawContent === 'string') {
+          extracted = rawContent;
+        } else if (Array.isArray(rawContent)) {
+          extracted = rawContent
+            .map(part =>
+              part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'
+                ? (part as { text: string }).text
+                : ''
+            )
+            .join('');
+        }
+
+        const reply = extracted.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        if (reply) {
+          const resolvedModel = typeof data?.model === 'string' && data.model ? data.model : modelId;
+          res.json({
+            reply,
+            model: resolvedModel,
+            fallbackUsed: modelId !== config.model,
+          });
+          return;
+        }
+
+        lastEmptyReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : 'unknown';
+        lastReasoningLen =
+          typeof msg?.reasoning === 'string'
+            ? msg.reasoning.length
+            : typeof msg?.reasoning_content === 'string'
+              ? msg.reasoning_content.length
+              : 0;
+        if (i < candidateModels.length - 1) {
+          console.info(`[assistant] empty reply from ${modelId} (${lastEmptyReason}), trying ${candidateModels[i + 1]}`);
+          continue;
+        }
+        lastStatus = 200;
+      }
+
+      if (lastStatus === 200) {
+        const message =
+          lastEmptyReason === 'length' && lastReasoningLen > 0
+            ? 'استهلك النموذج حد التوكنات أثناء التفكير قبل إتمام الإجابة. جرّب سؤالاً أقصر أو أعد المحاولة.'
+            : 'لم يرجع النموذج نصاً مفيداً. جرّب إعادة صياغة سؤالك.';
+        res.status(502).json({ error: message });
         return;
       }
 
-      res.json({
-        reply,
-        model: typeof data?.model === 'string' ? data.model : config.model,
+      if (lastStatus === 429) {
+        res.status(429).json({
+          error: 'النماذج المجانية مزدحمة مؤقتاً على OpenRouter الآن. اضغط إعادة المحاولة بعد ثوانٍ.',
+          retryable: true,
+        });
+        return;
+      }
+      if (lastStatus === 400 || lastStatus === 404) {
+        res.status(502).json({
+          error: `النموذج أو الرابط غير متاح (${config.model}). تأكد من تطابق ZAI_MODEL مع المزوّد.`,
+        });
+        return;
+      }
+      console.warn(`[assistant] all candidates failed (last=${lastStatus}) ${lastErrorText.slice(0, 140)}`);
+      res.status(502).json({
+        error: 'تعذّر الحصول على رد من خدمة Z.ai حالياً. يمكنك استخدام التحليل المحلي مؤقتاً.',
       });
+      return;
     } catch (err) {
       const isAbort = err instanceof Error && err.name === 'AbortError';
       res.status(isAbort ? 504 : 502).json({
